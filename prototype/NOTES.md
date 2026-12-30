@@ -243,3 +243,4 @@
 - Also now in place while holding the cart: upper body fully still (steady 0), drawn at the hitch point facing cart.th exactly, twist 0, lean fixed 3.6, cloak not flapping, hand height fixed, hideBehind margin 7 so the handles never flicker over his hands. hero.tuck is 0 (user: forget the "little behind").
 - Holding the cart, less stiff (user): head turns toward the way he steers (p.head yaw, hero.headYaw up to 0.75 rad), chest follows a little (twist = 38% of it), elbows bent out and down, light body bob back (steady 0.3, no side sway). Hands stay fixed on the handles. th.js hunting test now uses rabbits only.
 - User: arms on the cart straight again (elbow bend removed); head turn, chest follow and light bob kept.
+- Bow and crossbow drawn ~35% bigger and thicker in his hands (user).
