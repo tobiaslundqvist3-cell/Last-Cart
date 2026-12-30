@@ -132,6 +132,46 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
 #sandb,#lvlb{display:block;margin:4px auto 0;border:0;background:none;color:#a9a391;font-family:inherit;font-size:18px;padding:8px 16px;min-height:44px;text-decoration:underline;text-underline-offset:4px}#sandb[hidden],#lvlb[hidden]{display:none}
 #go:focus-visible,#alt:focus-visible{outline:3px solid #e0a66a;outline-offset:3px}
 #go:disabled{background:#4d483f;color:#b5ad9b}
+
+/* ---------- the look of the menus: worn wood, leather and brass, kept plain enough to read at a glance ---------- */
+#menu{--edge:#4f4a3a;--brass:#c79a5c;--plate:#262a23;background:radial-gradient(120% 90% at 50% 0,#272b24 0,#1a1d19 70%,#141613 100%);padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+#menu header{margin:0 -14px 8px;padding:6px 14px;background:linear-gradient(#2e2a22,#25221c);border-bottom:1px solid #0e0f0d;box-shadow:0 1px 0 var(--edge),0 3px 0 #171916,0 4px 0 #3a3629;gap:6px}
+#tabs{gap:2px}
+#tabs button{position:relative;border-radius:3px 3px 0 0;min-height:40px;padding:0 14px;color:#a9a18c;letter-spacing:.3px}
+#tabs button.on{background:linear-gradient(#3b3a2c,#2f2f25);color:#f6eed8;box-shadow:inset 0 2px 0 var(--brass)}
+#tabs button.on::after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:var(--brass);border-bottom:0;filter:drop-shadow(0 1px 0 #0e0f0d)}
+#body{padding-top:4px}
+#body h3{display:flex;align-items:center;gap:10px;color:#dcbc84;letter-spacing:.4px}
+#body h3::before{content:'';flex:none;width:9px;height:9px;background:var(--brass);transform:rotate(45deg);box-shadow:0 0 0 2px #1a1d19,0 0 0 3px #6a5a3c}
+#body h3::after{content:'';flex:1;height:5px;border-top:1px solid #5a523c;border-bottom:1px solid #2e2b22;order:3}
+#body h3 small{order:2}
+.recipe,#body.items section{--k:7px;background:linear-gradient(#2b3029,#252a23);border-radius:0;clip-path:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k));box-shadow:inset 0 0 0 1px var(--edge),inset 0 0 0 2px #1b1e19,inset 0 10px 14px -12px rgba(255,236,190,.12)}
+.recipe>canvas{padding:3px;width:46px;height:46px;background:#1c1f1a;box-shadow:inset 0 0 0 1px #45412f;border-radius:2px}
+.recipe.own{opacity:.6}
+.mid h4{color:#f1e8d0}
+.tile{border-radius:2px;background:linear-gradient(#383e34,#2f352c);box-shadow:inset 0 0 0 1px #4a4a38}
+.tile.on{border-color:var(--brass);background:linear-gradient(#4b4a37,#3d3d2e)}
+.make,#close,#rest,#go{--k:5px;border-radius:0;clip-path:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k));background:linear-gradient(#c29a66,#9a7648);box-shadow:inset 0 2px 0 rgba(255,236,196,.35),inset 0 -3px 0 rgba(40,26,12,.35);color:#1a1510;letter-spacing:.3px}
+.make:active,#rest:active,#go:active{background:linear-gradient(#a8845a,#8a6a42);box-shadow:inset 0 3px 0 rgba(40,26,12,.4)}
+.make:disabled,#go:disabled{background:#33372f;box-shadow:inset 0 0 0 1px #45493e;color:#99937f}
+#close,.amt .make{background:linear-gradient(#41463b,#343930);box-shadow:inset 0 2px 0 rgba(255,255,255,.07),inset 0 -3px 0 rgba(0,0,0,.3);color:#efe8d4}
+.amt .make.on{background:linear-gradient(#f0c75e,#c99a3c);color:#1b1713}
+#quit{border-radius:0;border:0;box-shadow:inset 0 0 0 1px #5a5f52;color:#bdb6a0}
+#bar{border-top:1px solid #0e0f0d;box-shadow:0 -1px 0 var(--edge) inset;margin:0 -14px;padding:6px 14px 8px;background:#1f221d}
+#hint{background:linear-gradient(rgba(24,24,20,.62),rgba(18,19,17,.62));border-radius:0;border-top:1px solid rgba(199,154,92,.5);border-bottom:1px solid rgba(199,154,92,.28);padding:5px 14px}
+#hud button,#life{border-radius:2px}
+.btn{box-shadow:inset 0 0 0 3px rgba(12,14,12,.28),0 0 0 1px rgba(12,14,12,.35)}
+#slots button{border-radius:2px;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
+#slots button.on{box-shadow:inset 0 2px 0 rgba(224,166,106,.9)}
+#card h1{letter-spacing:1px;text-shadow:0 2px 0 #0c0e0c}
+#card h1::after{content:'';display:block;width:150px;height:7px;margin:8px auto 0;border-top:1px solid #c79a5c;border-bottom:1px solid #5a4a30}
+/* held sideways is how the game is played: fit more on the short screen */
+@media (orientation:landscape) and (max-height:520px){#menu{font-size:17px}#menu header{padding:3px 14px;margin-bottom:6px}#tabs button{min-height:36px;font-size:19px;padding:0 12px}#rest,#close,#quit{min-height:36px;font-size:17px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(min(236px,100%),1fr));gap:5px}.recipe{min-height:68px;padding:6px 9px;gap:8px}.recipe>canvas{width:38px;height:38px}.mid h4{font-size:19px}.mid p{font-size:15px}.cost{font-size:16px}
+  .make{min-height:38px;font-size:18px}.two .make{min-height:32px}.two .make+.make{min-height:26px;font-size:15px}#body h3{margin:8px 0 5px;font-size:19px}#body.items{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}#body.items section{min-height:0;padding:8px 10px}
+  .tiles{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}.tile{min-height:60px;font-size:14px}.tile canvas{width:28px;height:28px}#bar{min-height:48px;padding:4px 14px 6px}#bar .what,#bar .note{font-size:17px}.cartbox canvas{width:180px;height:139px}}
+#tut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:grid;justify-items:center;gap:2px;top:38%;min-width:220px;max-width:min(360px,70vw);padding:10px 22px 9px;text-align:center;background:linear-gradient(rgba(30,31,25,.93),rgba(20,21,18,.93));border-top:2px solid #c79a5c;border-bottom:1px solid #6a5a3c;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
+#tut[hidden]{display:none}#tut canvas{width:34px;height:34px;image-rendering:pixelated}#tut h2{margin:2px 0 0;font-size:26px;line-height:1.05;font-weight:400;color:#f3e6c4;letter-spacing:.5px}#tut p{margin:2px 0 4px;font-size:19px;line-height:1.2;color:#d8d0ba}#tut small{font-size:14px;color:#9a927c;letter-spacing:1px;text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -139,6 +179,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   <canvas id="view"></canvas>
 <div id="hud" hidden><div id="life" role="img"><span id="lives"><s></s><s></s><s></s></span><em><u id="hpbar"></u></em></div><button id="bag"><b></b></button><button id="load"><b></b><em class="wood" hidden><u id="cartbar"></u></em></button><button id="eat" hidden></button><button id="menub" aria-label="Open the menu"><i></i></button></div>
   <div id="hint" role="status"></div>
+  <div id="tut" hidden role="status"></div>
   <div id="stick" hidden><i></i></div>
   <button class="btn" id="cartb" hidden></button>
   <button class="btn" id="act" hidden></button>
