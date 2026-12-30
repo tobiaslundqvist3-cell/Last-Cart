@@ -431,16 +431,41 @@ Object.assign(ITEM, { food: ITEM.stew,
 });
 // a small house seen from high up and a little to the south: thatch on both sides of the ridge, a chimney, and the front wall under the eaves
 function cottage(x, y, w, h, seed, k = 1) { // k = 2: wall, door and window big enough for him
-  const q = rng(seed * 31 + 5), hw = w / 2, hh = h / 2; shadow(x + 7, y + hh * 0.5 + 8, hw + 6, hh * 0.62, 0.5);
-  const wh = 15 * k, wb = y + hh - 3 + wh; sprite(x - hw - 8, y - hh - 16, w + 16, h + 25 + wh, c => {
-    rect(c, x - hw + 3, y + hh - 3, w - 6, wh, Bn[3]); for (let i = x - hw + 3; i < x + hw - 3; i += 7) rect(c, i, y + hh - 3, 1, wh, Bn[2]); rect(c, x - hw + 3, wb - 2, w - 6, 2, Bn[1]);
-    const d = x - hw + 14 + q() * (w - 44 - 8 * k), dw = 9 * k, dh = 12.5 * k; rect(c, d - 1, wb - dh - 1, dw + 2, dh + 1, Bn[1]); rect(c, d, wb - dh, dw, dh, Bn[2]); if (k > 1) { for (let i = 1; i < 3; i++) rect(c, d + i * dw / 3, wb - dh, 1, dh, Bn[1]); rect(c, d, wb - dh * 0.72, dw, 1, Bn[0]); rect(c, d, wb - dh * 0.28, dw, 1, Bn[0]); rect(c, d + dw - 4, wb - dh * 0.5, 2, 2, Gy[4]); }
-    const ww = 8 * k, wv = 6 * k, wx = d + (d < x ? dw + 14 * k : -10 * k - ww), wy = y + hh - 1 + 2 * k; rect(c, wx, wy, ww, wv, Bn[1]); rect(c, wx + 1, wy + 1, ww - 2, wv - 2, seed % 2 ? '#e89a32' : Gy[1]); if (k > 1) { rect(c, wx + ww / 2 - 0.5, wy + 1, 1, wv - 2, Bn[1]); rect(c, wx + 1, wy + wv / 2 - 0.5, ww - 2, 1, Bn[1]); if (seed % 2) rect(c, wx + 2, wy + 2, 3, 3, AMBER); }
+  const q = rng(seed * 31 + 5), t = rng(seed * 7 + 91), hw = w / 2, hh = h / 2; shadow(x + 7, y + hh * 0.5 + 8, hw + 6, hh * 0.62, 0.5);
+  const wh = 15 * k, wt = y + hh - 3, wb = wt + wh, x0 = x - hw + 3, x1 = x + hw - 3; sprite(x - hw - 8, y - hh - 16, w + 16, h + 25 + wh, c => {
+    const d = x - hw + 14 + q() * (w - 44 - 8 * k), dw = 9 * k, dh = 12.5 * k;
+    // the front wall: upright boards of uneven width and colour, with grain, knots and nail heads; darker under the eaves and where the rain splashes up; a stone footing
+    rect(c, x0, wt, w - 6, wh, Bn[3]);
+    for (let i = x0; i < x1;) { const bw = Math.min(x1 - i, 4 + (t() * 4 | 0)), u = t(); rect(c, i, wt, bw, wh, u < 0.28 ? Bn[2] : u < 0.8 ? Bn[3] : '#69574a'); rect(c, i, wt, 1, wh, Bn[1]);
+      if (bw > 4 && t() < 0.75) { const g = i + 2 + (t() * (bw - 3) | 0), a = wt + 3 + t() * wh * 0.4; rect(c, g, a, 1, 3 + t() * wh * 0.4, t() < 0.5 ? Bn[4] : Bn[2]); }
+      if (t() < 0.3) { const ky = wt + 5 + t() * (wh - 11), kx = i + 1 + (bw > 3 ? 1 : 0); rect(c, kx, ky, 2, 2, Bn[1]); rect(c, kx, ky - 1, 2, 1, Bn[4]); }
+      if (k > 1) { rect(c, i + (bw >> 1), wt + 4, 1, 1, Bn[1]); rect(c, i + (bw >> 1), wb - 7, 1, 1, Bn[1]); } i += bw; }
+    c.globalAlpha = 0.45; rect(c, x0, wt, w - 6, 3 * k, Bn[0]); c.globalAlpha = 0.25; rect(c, x0, wt + 3 * k, w - 6, k, Bn[0]); rect(c, x0, wb - 3 * k, w - 6, 3 * k, Bn[0]); c.globalAlpha = 1;
+    for (const e of [x0, x1 - 2 * k]) { rect(c, e, wt, 2 * k, wh, Bn[2]); rect(c, e, wt, 1, wh, Bn[4]); rect(c, e + 2 * k - 1, wt, 1, wh, Bn[1]); } // corner posts
+    for (let i = x0 - 1; i < x1 + 1;) { const sw = 4 + (t() * 4 | 0); rect(c, i, wb - 2 * k + 1, sw - 1, 2 * k - 1, t() < 0.5 ? Gy[2] : Gy[3]); rect(c, i, wb - 2 * k + 1, sw - 1, 1, Gy[4]); i += sw; } rect(c, x0 - 1, wb - 1, w - 4, 1, Gy[1]);
+    // the door: a frame, planks, two rails and a latch, with a worn stone step
+    rect(c, d - 2, wb - dh - 2, dw + 4, dh + 2, Bn[1]); rect(c, d - 1, wb - dh - 1, dw + 2, 1, Bn[4]); rect(c, d, wb - dh, dw, dh, Bn[2]);
+    if (k > 1) { for (let i = 0; i < 3; i++) { rect(c, d + i * dw / 3, wb - dh, dw / 3 - 1, dh, i === 1 ? '#54453a' : Bn[2]); rect(c, d + i * dw / 3 + 1, wb - dh + 3, 1, dh - 8, Bn[3]); } for (const f of [0.74, 0.26]) { rect(c, d, wb - dh * f, dw, 2, Bn[1]); rect(c, d, wb - dh * f, dw, 1, Bn[3]); } rect(c, d + dw - 4, wb - dh * 0.5, 2, 3, Gy[4]); rect(c, d + dw - 4, wb - dh * 0.5 + 3, 2, 1, Gy[1]); rect(c, d - 3, wb - 2, dw + 6, 3, Gy[3]); rect(c, d - 3, wb - 2, dw + 6, 1, Gy[5]); }
+    // the window: set in the middle of the wall's height, clear of the door and the corners, with a frame, a sill and shutters
+    const ww = 8 * k, wv = 6 * k, sh = k > 1 ? 4 : 0, lo = x0 + 2 * k + 3 + sh, hi = x1 - 2 * k - 3 - sh - ww, right = d + dw / 2 < x; let wx = right ? d + dw + 16 * k + sh : d - 16 * k - sh - ww; wx = Math.round(Math.max(lo, Math.min(hi, wx))); if (wx < d + dw + sh + 6 && wx + ww > d - sh - 6) wx = right ? hi : lo; const room = hi >= lo && !(wx < d + dw + sh + 4 && wx + ww > d - sh - 4);
+    const wy = Math.round(wt + (wh - wv) / 2 - k), lit = seed % 2; if (room) { rect(c, wx - 1, wy - 1, ww + 2, wv + 2, Bn[1]); rect(c, wx, wy, ww, wv, Bn[4]); rect(c, wx + 1, wy + 1, ww - 2, wv - 2, lit ? '#e89a32' : Gy[0]); }
+    if (k > 1 && room) { rect(c, wx + ww / 2 - 0.5, wy + 1, 1, wv - 2, Bn[1]); rect(c, wx + 1, wy + wv / 2 - 0.5, ww - 2, 1, Bn[1]); if (lit) { rect(c, wx + 2, wy + 2, 3, 3, AMBER); rect(c, wx + ww / 2 + 2, wy + 2, 3, 2, '#f0b04a'); } else { rect(c, wx + 2, wy + 2, 2, 1, Gy[2]); rect(c, wx + ww / 2 + 2, wy + wv / 2 + 1, 3, 1, Gy[1]); }
+      rect(c, wx - 2, wy + wv + 1, ww + 4, 2, Bn[5]); rect(c, wx - 2, wy + wv + 3, ww + 4, 1, Bn[0]);
+      for (const sx of [wx - 1 - sh, wx + ww + 1]) { rect(c, sx, wy - 1, sh, wv + 2, Bn[2]); rect(c, sx, wy - 1, sh, 1, Bn[4]); rect(c, sx + 1, wy, 1, wv, Bn[1]); rect(c, sx, wy + 2, sh, 1, Bn[1]); rect(c, sx, wy + wv - 2, sh, 1, Bn[1]); } }
     poly(c, [[x - hw, y - hh], [x + hw, y - hh], [x + hw + 2, y - 2], [x - hw - 2, y - 2]], Cl[0]); poly(c, [[x - hw - 3, y - 2], [x + hw + 3, y - 2], [x + hw + 3, y + hh], [x - hw - 3, y + hh]], Cl[1]);
     for (let i = 0; i < w * h / 26; i++) { const a = x - hw + q() * w, b = y - hh + q() * h, s = b > y - 2; ln(c, [[a, b], [a + (q() - 0.5) * 2, b + 4 + q() * 4]], s ? (q() < 0.5 ? Cl[2] : Cl[0]) : (q() < 0.5 ? Cl[1] : '#2d2a23'), 1); }
     for (let b = y + 7; b < y + hh - 2; b += 9) ln(c, [[x - hw - 3, b], [x + hw + 3, b]], Cl[0], 1); rect(c, x - hw - 3, y + hh - 2, w + 6, 2, '#2d2a23');
     ln(c, [[x - hw - 1, y - 2], [x + hw + 1, y - 2]], Bn[1], 3); ln(c, [[x - hw - 1, y - 3], [x + hw + 1, y - 3]], Bn[4], 1);
-    if (seed >= 20) return; const cx = x + hw * 0.45, cy = y - hh * 0.55; rect(c, cx - 1, cy + 2, 10 * k + 1, 10 * k + 1, Gy[1]); rect(c, cx, cy, 10 * k, 10 * k, Gy[2]); rect(c, cx, cy, 10 * k, 2, Gy[4]); rect(c, cx + 2 * k, cy + 3 * k, 6 * k, 5 * k, Gy[0]);
+    if (seed >= 20) return;
+    // the chimney: a stone stack standing up out of the thatch. We see its top, with the black flue, and the face that looks south; it throws a shadow down the roof
+    const s = 10 * k, cx = Math.round(x + hw * 0.45), cy = Math.round(y - hh * 0.55), fh = 8 * k;
+    c.globalAlpha = 0.4; poly(c, [[cx + 2, cy + s + fh], [cx + s, cy + s + fh], [cx + s + 5 * k, cy + s + fh + 7 * k], [cx + 7 * k, cy + s + fh + 7 * k]], '#000'); c.globalAlpha = 1;
+    rect(c, cx, cy + s - 1, s, fh + 1, Gy[1]); rect(c, cx, cy + s - 1, 1, fh + 1, Gy[2]); rect(c, cx + s - 2, cy + s - 1, 2, fh + 1, Gy[0]);
+    for (let j = 0, b = cy + s + 1; b < cy + s + fh - 1; b += 3, j++) { rect(c, cx + 1, b + 2, s - 3, 1, Gy[0]); for (let i = cx + 2 + (j % 2) * 3; i < cx + s - 3; i += 6) { rect(c, i, b, 1, 2, Gy[0]); rect(c, i + 1, b, 2, 1, Gy[2]); } }
+    rect(c, cx - 1, cy + s + fh - 1, s + 2, 2, Bn[0]); // where it goes into the thatch
+    rect(c, cx - 1, cy - 1, s + 2, s + 1, Gy[2]); rect(c, cx - 1, cy - 1, s + 2, 1, Gy[4]); rect(c, cx - 1, cy - 1, 1, s + 1, Gy[3]); rect(c, cx - 1, cy + s - 1, s + 2, 1, Gy[3]); rect(c, cx - 1, cy + s, s + 2, 1, Gy[0]);
+    for (let i = 0; i < 4; i++) { rect(c, cx + 1 + i * (s - 2) / 4, cy, 1, 2, Gy[1]); rect(c, cx + 2 + i * (s - 3) / 4, cy + s - 3, 1, 2, Gy[1]); } rect(c, cx, cy + (s >> 1), 2, 1, Gy[1]); rect(c, cx + s - 2, cy + (s >> 1) - 2, 2, 1, Gy[1]);
+    const o = 2 * k; rect(c, cx + o, cy + o, s - 2 * o, s - 2 * o - 1, '#08090a'); rect(c, cx + o, cy + o, s - 2 * o, k + 1, Gy[1]); rect(c, cx + o, cy + o + k + 1, s - 2 * o, 1, '#14161a'); rect(c, cx + s - o - 1, cy + o, 1, s - 2 * o - 1, '#14161a');
   }, { dither: 5 });
 }
 // a barn stands end-on: the ridge runs away from us, with big doors in the near wall
@@ -459,13 +484,34 @@ function well(x, y) { shadow(x + 3, y + 5, 14, 8, 0.55); sprite(x - 16, y - 28, 
 function haystack(x, y) { const q = rng(x * 3 + 8); shadow(x + 3, y + 4, 17, 9, 0.55); sprite(x - 20, y - 22, 40, 36, c => { blob(c, x, y - 2, 15, 12, q, '#5d5233', 0.1, 10); blob(c, x - 2, y - 6, 11, 9, q, '#75683f', 0.12, 9); for (let i = 0; i < 46; i++) { const a = q() * TAU, d = Math.sqrt(q()) * 13, X = x + Math.cos(a) * d, Y = y - 3 + Math.sin(a) * d * 0.8; ln(c, [[X, Y], [X + (q() - 0.5) * 4, Y + 3]], q() < 0.5 ? '#8d7d4c' : '#4d442c', 1); } }, { dither: 6 }); }
 function woodpile(x, y) { shadow(x + 2, y + 5, 21, 7, 0.55); sprite(x - 24, y - 18, 48, 30, c => { rect(c, x - 19, y - 10, 38, 7, Bn[2]); for (let i = 0; i < 9; i++) rect(c, x - 19 + i * 4.2, y - 10, 1, 7, Bn[1]); for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) { const X = x - 16 + i * 5.3 + (j % 2) * 2, Y = y + 4 - j * 5; ell(c, X, Y, 3, 3, Bn[2]); ell(c, X, Y, 2.1, 2.1, Bn[5]); ell(c, X, Y, 0.8, 0.8, Bn[3]); } }); }
 // what a fire leaves: a black floor, wall stumps, fallen beams, the chimney still standing
+const BURNT_PILES = [[-50, -24, 22], [-8, -30, 17], [36, -6, 24], [-30, 16, 26], [16, 24, 19], [54, 28, 15], [-64, 6, 13]]; // heaps, from the middle of the house: x, y, size
 function burntHouse(x, y, w, h) {
-  const q = rng(77), hw = w / 2, hh = h / 2; shadow(x + 4, y + 6, hw + 8, hh + 4, 0.5);
-  sprite(x - hw - 10, y - hh - 22, w + 20, h + 44, c => {
-    rect(c, x - hw, y - hh, w, h, '#1b1917'); for (let i = 0; i < 26; i++) ell(c, x - hw + q() * w, y - hh + q() * h, 3 + q() * 7, 2 + q() * 4, q() < 0.5 ? Gy[1] : '#262321');
-    for (const [a, b, l, t] of [[-hw, -hh, w * 0.42, 1], [hw * 0.3, -hh, w * 0.33, 1], [-hw, hh - 5, w * 0.3, 1], [hw * 0.1, hh - 5, w * 0.4, 1], [-hw, -hh, h * 0.5, 0], [hw - 5, -hh * 0.2, h * 0.55, 0]]) { rect(c, x + a, y + b - (t ? 12 : 0), t ? l : 6, t ? 17 : l, Bn[0]); rect(c, x + a, y + b - (t ? 12 : 0), t ? l : 2, t ? 2 : l, Bn[2]); }
-    for (const [a, b, e, f] of [[-hw + 6, -hh + 8, hw * 0.5, hh - 10], [-hw * 0.2, hh - 8, hw - 8, -hh * 0.5], [-hw * 0.6, hh * 0.3, hw * 0.1, -hh + 6]]) { ln(c, [[x + a, y + b], [x + e, y + f]], '#0f0d0c', 4); ln(c, [[x + a, y + b - 1], [x + e, y + f - 1]], Bn[1], 1); }
-    const cx = x + hw * 0.45, cy = y - hh * 0.55; rect(c, cx - 2, cy - 8, 14, 22, Gy[1]); rect(c, cx - 2, cy - 8, 14, 3, Gy[3]); rect(c, cx + 1, cy - 5, 8, 6, Gy[0]); for (let i = 0; i < 7; i++) rect(c, x - hw + 6 + q() * (w - 12), y - hh + 6 + q() * (h - 12), 1, 1, '#c8641e');
+  const q = rng(77), hw = w / 2, hh = h / 2, CH = ['#0b0a09', '#151312', '#201d1b', '#2c2826', '#3d3936', '#55514c', '#726d66']; // charcoal up to pale ash
+  sprite(x - hw - 14, y - hh - 30, w + 28, h + 56, c => {
+    // the scorched ground: no clean floor left, only soot and ash spreading past where the walls stood
+    for (let i = 0; i < 46; i++) { const a = x + (q() - 0.5) * (w + 10), b = y + (q() - 0.5) * (h + 8); ell(c, a, b, 7 + q() * 12, 4 + q() * 6, i % 3 ? '#33302a' : '#2b2824'); }
+    for (let i = 0; i < 40; i++) { const a = x + (q() - 0.5) * w * 0.95, b = y + (q() - 0.5) * h * 0.9; ell(c, a, b, 3 + q() * 8, 2 + q() * 4, q() < 0.6 ? '#3f3b35' : CH[1]); }
+    for (let i = 0; i < 90; i++) rect(c, x + (q() - 0.5) * w, y + (q() - 0.5) * h, 1 + (q() * 2 | 0), 1, q() < 0.4 ? CH[6] : CH[5]);
+    // what is left of the footing: a broken line of cracked stones
+    const stone = (a, b) => { const sw = 5 + q() * 4; rect(c, a, b, sw, 4, q() < 0.5 ? Gy[1] : CH[3]); rect(c, a, b, sw, 1, q() < 0.6 ? Gy[2] : CH[4]); rect(c, a, b + 4, sw, 1, CH[0]); };
+    for (let a = -hw; a < hw; a += 9) { if (q() < 0.62) stone(x + a, y - hh + (q() * 3 | 0)); if (q() < 0.5) stone(x + a, y + hh - 4 + (q() * 3 | 0)); } for (let b = -hh + 8; b < hh - 6; b += 8) { if (q() < 0.55) stone(x - hw, y + b); if (q() < 0.55) stone(x + hw - 7, y + b); }
+    // charred posts still standing, snapped off and leaning
+    for (const [a, b, ph, lean] of [[-hw + 3, hh - 4, 21, 2], [hw - 8, hh - 6, 13, -2], [-hw + 2, -hh + 4, 15, 1], [hw * 0.15, hh - 3, 9, 0], [hw - 7, -hh + 6, 18, -1]]) { c.globalAlpha = 0.35; poly(c, [[x + a + 2, y + b], [x + a + 6, y + b], [x + a + 6 + ph * 0.6, y + b + ph * 0.3], [x + a + 2 + ph * 0.6, y + b + ph * 0.3]], '#000'); c.globalAlpha = 1;
+      poly(c, [[x + a, y + b], [x + a + 5, y + b], [x + a + 5 + lean, y + b - ph + 3], [x + a + 3 + lean, y + b - ph], [x + a + 1 + lean, y + b - ph + 4]], CH[0]); ln(c, [[x + a + 1, y + b - 1], [x + a + 1 + lean, y + b - ph + 5]], CH[3], 1); for (let j = 4; j < ph - 3; j += 4) rect(c, x + a + 1 + lean * j / ph, y + b - j, 3, 1, CH[2]); }
+    // the heaps: roof, walls and everything that was inside, fallen in and burnt through. Black timber ends stick out of grey ash
+    const beam = (a, b, e, f, wd) => { ln(c, [[a, b + 1], [e, f + 1]], CH[0], wd + 1); ln(c, [[a, b], [e, f]], CH[1], wd); ln(c, [[a, b - 1], [e, f - 1]], CH[3], 1); const n = Math.hypot(e - a, f - b); for (let j = 3; j < n - 2; j += 4) { const u = j / n; rect(c, a + (e - a) * u, b + (f - b) * u - 1, 1, wd, CH[0]); } };
+    for (const [px, py, r] of [...BURNT_PILES].sort((m, n) => m[1] - n[1])) { const X = x + px, Y = y + py;
+      c.globalAlpha = 0.4; ell(c, X + 3, Y + r * 0.28, r * 1.05, r * 0.5, '#000'); c.globalAlpha = 1;
+      for (let i = 0; i < 4; i++) { const a = q() * TAU, l = r * (0.9 + q() * 0.7); beam(X + Math.cos(a) * r * 0.2, Y + Math.sin(a) * r * 0.1, X + Math.cos(a) * l, Y + Math.sin(a) * l * 0.5 - q() * 5, 2 + (q() * 2 | 0)); }
+      blob(c, X, Y, r * 0.95, r * 0.5, q, CH[1], 0.16, 12); blob(c, X - 1, Y - r * 0.16, r * 0.76, r * 0.4, q, CH[3], 0.18, 11); blob(c, X - 2, Y - r * 0.3, r * 0.54, r * 0.28, q, CH[4], 0.2, 9); blob(c, X - r * 0.12, Y - r * 0.4, r * 0.3, r * 0.15, q, CH[5], 0.2, 7);
+      for (let i = 0; i < r * 1.6; i++) { const a = q() * TAU, dd = Math.sqrt(q()) * r * 0.85, u = X + Math.cos(a) * dd, v = Y - r * 0.12 + Math.sin(a) * dd * 0.45; rect(c, u, v, 1 + (q() * 2 | 0), 1, q() < 0.3 ? CH[6] : q() < 0.6 ? CH[0] : CH[5]); }
+      for (let i = 0; i < 3; i++) { const a = -0.4 - q() * 2.3, l = r * (0.5 + q() * 0.55); beam(X + (q() - 0.5) * r * 0.8, Y - r * 0.1, X + (q() - 0.5) * r * 0.8 + Math.cos(a) * l, Y - r * 0.1 + Math.sin(a) * l * 0.75, 2); } // timbers lying across the top and jutting up out of it
+      for (let i = 0; i < 2 + r / 9; i++) { const u = X + (q() - 0.5) * r * 1.2, v = Y + (q() - 0.6) * r * 0.5; rect(c, u, v, 1, 1, '#c8641e'); if (q() < 0.4) rect(c, u + 1, v, 1, 1, '#7a3414'); } }
+    // the chimney still stands, cracked and black with soot, its top broken away
+    const cx = Math.round(x + hw * 0.45), cy = Math.round(y - hh * 0.55); c.globalAlpha = 0.4; poly(c, [[cx + 2, cy + 22], [cx + 15, cy + 22], [cx + 27, cy + 34], [cx + 14, cy + 34]], '#000'); c.globalAlpha = 1;
+    poly(c, [[cx - 2, cy + 22], [cx - 2, cy - 12], [cx + 2, cy - 17], [cx + 5, cy - 11], [cx + 9, cy - 14], [cx + 14, cy - 6], [cx + 14, cy + 22]], Gy[1]); rect(c, cx - 2, cy - 10, 1, 32, Gy[2]); rect(c, cx + 12, cy - 5, 2, 27, Gy[0]);
+    for (let j = 0, b = cy - 9; b < cy + 20; b += 4, j++) { rect(c, cx - 1, b + 3, 14, 1, Gy[0]); for (let i = cx + (j % 2) * 3; i < cx + 11; i += 6) { rect(c, i, b, 1, 3, Gy[0]); rect(c, i + 1, b, 2, 1, Gy[2]); } }
+    c.globalAlpha = 0.6; poly(c, [[cx - 1, cy - 11], [cx + 13, cy - 6], [cx + 12, cy + 6], [cx + 6, cy + 12], [cx + 1, cy + 4]], CH[0]); c.globalAlpha = 1; ln(c, [[cx + 8, cy - 9], [cx + 6, cy + 2], [cx + 9, cy + 10], [cx + 7, cy + 20]], CH[0], 1); rect(c, cx + 1, cy + 14, 8, 8, CH[0]); rect(c, cx + 2, cy + 20, 6, 2, '#5a2a12'); // soot, a crack, and the hearth open at the bottom with a little glow left in it
   }, { dither: 4 });
 }
 // ---------- the tall forest: a slice of trunk (stacked into a leaning trunk) and a crown seen from just above it ----------

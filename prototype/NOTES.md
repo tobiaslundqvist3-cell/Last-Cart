@@ -244,3 +244,28 @@
 - Holding the cart, less stiff (user): head turns toward the way he steers (p.head yaw, hero.headYaw up to 0.75 rad), chest follows a little (twist = 38% of it), elbows bent out and down, light body bob back (steady 0.3, no side sway). Hands stay fixed on the handles. th.js hunting test now uses rabbits only.
 - User: arms on the cart straight again (elbow bend removed); head turn, chest follow and light bob kept.
 - Bow and crossbow drawn ~35% bigger and thicker in his hands (user).
+- Wader: head and long neck follow the hero (f.neck up to 2.1 rad each side, drawn bent along the neck); body only turns when the neck cannot reach (rel > 1.9), slowly (turn 0.75). Beak hit arc uses dir + neck. Beasts and thrown stones: a stone near a calm beast set state 'lure', which beastTick did not know -> frozen for good. Now 'lure' = look at the spot ~3.5 s then calm (still notices the hero); unknown states fall back to calm.
+- Waders: one on the upper river, two by the lake camp / fishing spot (user). 3 in all.
+- Death animations (rig.js): stag = head thrown up, forelegs buckle, topples on its side (roll 0.55-1.05), neck slack, legs fold, one hind kick; wader = neck whips up, wings flare, legs fold, drops, neck falls along the ground, wings spill open (no roll; bset 4th arg = roll times or null).
+- Houses (art.js cottage): boards of uneven width with grain/knots/nails, corner posts, stone footing, framed door with step, window centred in the wall height and kept clear of door/corners (no window if no room, e.g. the shed), shutters and sill; chimney is a 3D stone stack (top with flue, south face, shadow).
+- Burnt house: heaps of burnt stuff (BURNT_PILES), charred posts, broken footing, cracked chimney; smoke rises from 5 heaps and the chimney (SMOKE). Outback short grass: faint fine blade texture.
+- The two that come out when the horse bolts: the second one now stops beside the first, waits ~3.5 s, then drifts slowly on after the noise and stands about 2.5 m ahead of the other and to its right (to2 [564,470]).
+- Wolf crossing (crossTick, gear.crossed, once per run): at hero.x 4130-4300 in the Black Forest, two scripted wolves (not FOES, cannot be fought) cross the track ~150 px ahead on Bezier paths; the second slows to a stand, turns its head to him (both eyes lit, w.stare), holds ~2 s, looks away, runs on. Skipped if a den wolf is already awake.
+- drawWolf takes p.head (yaw, neck takes 55%); den wolves keep their eyes on him when roused; wolves and stags now move the way they face and come round in curves instead of sliding.
+- Rabbits: drawRabbit rig (any direction, bound cycle, ears back when running, sits up and turns its head to listen, falls on its side when shot); flee = bearing away with jinks, speed pulsed per bound. Old 2-direction rabbit sprites unused.
+- Wolf den ("the cave"): grey trodden earth instead of pale sand (DN palette), four dug burrows, rib cages, skulls, loose bones, stains, claw marks (paintPlaces).
+- Head turn on the cart slower (ease 2.2). Camera no longer pushed up at the farms.
+- Run button (id dodge) between Crouch and Attack; stick never runs; full stick = top walk.
+- Roll: both hands in front, right foot lands first, direction locked while rolling.
+- Cart gate GATE2 [6196,441] right of second farm house (gear.gate), WALK route behind burnt house into outback.
+- cartHere(): cart within 5 m of the bench counts, so bench crafting uses cart load.
+- Themed menu CSS (brass/wood, cut corners), landscape short-screen layout.
+- Bag: gear.bagMax 15 slots (22 with bigger bag), STACK 25 per kind; slots()/bagRoom(k)/bagFull().
+- Small bushy trees (small(t)) fall to one axe blow: fellBush, gear.cut keys, stump drawn.
+- Wolf: heavier chest/legs, blunt shaggy locks down the back and haunches, faint ribs.
+- Fire recipes: axe, fishing rod (new), stew, grill, roast, pitch, workbench. Rest at bench.
+- Text: QUIET set mutes most hints; section-start lines kept. Paused tutorial cards teach('stones'|'throw'|'behind') at the house (#tut).
+- Hero look: dark leather rucksack always worn (bigger with pack), dark bedroll with straps/buckles, dark shoulder straps (STRAP), smaller boots, wrist wraps, hood without the pointed tail, wide 1.0 / tall 1.13 / head 0.73.
+- Farms: whole area open ground (WALK bands), fences are thin real walls (FWALL), south fence gates SGATES, all gates 74 px. Burnt house moved to x 6352, drawn as ground, cart crawls in it (inRubble). Gate at 6214, opened by hand over 1.3 s (gateT).
+- Camp wheel/rags no longer solid; fire ring r 11. Stage-2 edge slack +28 so tree line is the real edge.
+- Debug: window.__dbg=1 paints blocked cells; scratchpad tmap.js draws a whole-map walkability picture.
