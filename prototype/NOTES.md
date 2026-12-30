@@ -269,3 +269,5 @@
 - Farms: whole area open ground (WALK bands), fences are thin real walls (FWALL), south fence gates SGATES, all gates 74 px. Burnt house moved to x 6352, drawn as ground, cart crawls in it (inRubble). Gate at 6214, opened by hand over 1.3 s (gateT).
 - Camp wheel/rags no longer solid; fire ring r 11. Stage-2 edge slack +28 so tree line is the real edge.
 - Debug: window.__dbg=1 paints blocked cells; scratchpad tmap.js draws a whole-map walkability picture.
+- Backpack and bedroll sit higher (pack z 30/25, roll z 37); straps plain dark brown, back only plus a stub at the front.
+- CART ARMS REGRESSION (second time): a `//` note added mid-line in rig.js drawHero (the hands line) disabled `if (p.hands) hand = ...`. Removed. Check after ANY edit to that line: scratchpad tsw3.js prints the forearm/hand pixel centroid over a walk cycle with hands set; it must not move more than about 0.5 px.
