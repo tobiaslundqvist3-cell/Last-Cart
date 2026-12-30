@@ -1,0 +1,550 @@
+// The Last Cart - art. Every picture in the game is drawn here, in code, seen from above.
+// Each *Art function returns { cv, ox, oy }: a small canvas plus the pixel that sits on the
+// object's ground point. To use a painted asset later, return an image in the same shape.
+
+const TAU = Math.PI * 2;
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// ---------- palette ----------
+const G = ['#282e2a', '#323933', '#3e463d', '#4b5447', '#5a6352', '#6c755f', '#828a72'];   // foliage: greyed, low colour
+const Bn = ['#201a17', '#332a24', '#493b31', '#5f4e3f', '#776350', '#917b62', '#ab957a'];  // wood
+const Gy = ['#1d2023', '#30353a', '#474d52', '#656b6e', '#868b8a', '#a9adaa'];             // stone, iron
+const Cl = ['#3a362c', '#555040', '#746c57', '#958d73'];                                   // canvas cloth
+const Cv = ['#2b2822', '#4a4538', '#aaa184', '#625b49', '#8d8468'];                        // extra cloth tones for the cart cover
+const Dt = ['#3d3732', '#4c443c', '#5b5248', '#6b6156'];                                   // road dirt
+const Sk = ['#35403b', '#56635a', '#7c8877'], Rag = ['#1c1a17', '#2a2722', '#3a362e'];         // corrupted skin and rags
+const Rd = ['#54302b', '#7d443b', '#9c5d50'];
+const Hc = ['#262a1f', '#3b422e', '#50583d', '#67704d', '#7f8660'];                        // hero cloak: worn olive green
+const Hs = ['#8a5c44', '#b98561', '#d9a982'], Ht = ['#1f262d', '#2f3a44', '#45535e'], Hl = ['#504d3c', '#756f56', '#958d6e']; // skin, trousers, linen
+const CREAM = '#d8cfb0', OUT = '#0c0f0e', AMBER = '#f7d070';
+const PAL = [].concat(G, Bn, Gy, Cl, Cv, Rd, ['#4a4538', CREAM, '#efe6c8', OUT, '#c8641e', '#e89a32', AMBER], Hc, Hs, Ht, Hl).map(h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+const NBASE = PAL.length - Hc.length - Hs.length - Ht.length - Hl.length; // the last entries belong to the hero only
+const OUTRGB = [12, 15, 14];
+const qCache = new Map();
+function nearest(r, g, b, all) {
+  r = Math.max(0, Math.min(255, r)) | 0; g = Math.max(0, Math.min(255, g)) | 0; b = Math.max(0, Math.min(255, b)) | 0;
+  const key = (r >> 2) << 12 | (g >> 2) << 6 | (b >> 2) | (all ? 1 << 20 : 0), N = all ? PAL.length : NBASE;
+  let hit = qCache.get(key);
+  if (hit === undefined) { let bd = 1e9; for (let i = 0; i < N; i++) { const p = PAL[i], d = (p[0] - r) ** 2 * 0.9 + (p[1] - g) ** 2 * 1.2 + (p[2] - b) ** 2 * 0.8; if (d < bd) { bd = d; hit = i; } } qCache.set(key, hit); }
+  return PAL[hit];
+}
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.47);
+const bay = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+
+// ---------- scene buffer ----------
+let S = null;
+function newScene(w, h) { S = { w, h, d: new Uint8ClampedArray(w * h * 4) }; }
+function put(x, y, rgb) { if (x < 0 || y < 0 || x >= S.w || y >= S.h) return; const i = (y * S.w + x) * 4; S.d[i] = rgb[0]; S.d[i + 1] = rgb[1]; S.d[i + 2] = rgb[2]; S.d[i + 3] = 255; }
+const hx = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+function px(x, y, h, w = 1, hh = 1) { const c = hx(h); for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) put((x | 0) + i, (y | 0) + j, c); }
+// soft dithered ground shadow
+function shadow(cx, cy, rx, ry, k = 0.55) {
+  for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+    if (x < 0 || y < 0 || x >= S.w || y >= S.h) continue;
+    const q = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2; if (q > 1) continue;
+    if (q > 0.6 && bay(x, y) + 0.5 < (q - 0.6) / 0.4) continue;
+    const i = (y * S.w + x) * 4;
+    if (!S.d[i + 3]) { S.d[i + 3] = (1 - k) * 255; continue; }
+    if (S.d[i + 3] === 255) { S.d[i] *= k; S.d[i + 1] *= k; S.d[i + 2] *= k; }
+  }
+}
+// draw with the canvas API into a small layer, then snap it to hard palette pixels
+const far3 = (c, d, i) => (c[0] - d[i]) ** 2 + (c[1] - d[i + 1]) ** 2 + (c[2] - d[i + 2]) ** 2;
+function sprite(x0, y0, w, h, draw, opt = {}) {
+  const outline = opt.outline !== false, dither = opt.dither === undefined ? 10 : opt.dither;
+  x0 = Math.floor(x0); y0 = Math.floor(y0); w = Math.ceil(w); h = Math.ceil(h);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d', { willReadFrequently: true }); c.translate(-x0, -y0); c.lineCap = 'round'; c.lineJoin = 'round';
+  draw(c);
+  const d = c.getImageData(0, 0, w, h).data, mask = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4; if (d[i + 3] < 120) continue;
+    mask[y * w + x] = 1; const o = bay(x0 + x, y0 + y) * dither;
+    put(x0 + x, y0 + y, opt.pal ? opt.pal.reduce((a, b) => far3(b, d, i) < far3(a, d, i) ? b : a) : nearest(d[i] + o, d[i + 1] + o, d[i + 2] + o, !!opt.rim));
+  }
+  if (opt.rim) for (let y = 1; y < h; y++) for (let x = 1; x < w; x++) {
+    if (!mask[y * w + x] || (mask[(y - 1) * w + x] && mask[y * w + x - 1])) continue;
+    const X = x0 + x, Y = y0 + y; if (X < 0 || Y < 0 || X >= S.w || Y >= S.h) continue;
+    const i = (Y * S.w + X) * 4; for (let k = 0; k < 3; k++) S.d[i + k] = Math.min(255, S.d[i + k] * opt.rim + 6);
+  }
+  if (outline) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (mask[y * w + x]) continue;
+    if ((x > 0 && mask[y * w + x - 1]) || (x < w - 1 && mask[y * w + x + 1]) || (y > 0 && mask[(y - 1) * w + x]) || (y < h - 1 && mask[(y + 1) * w + x])) put(x0 + x, y0 + y, OUTRGB);
+  }
+}
+// canvas helpers
+function ell(c, x, y, rx, ry, fill, rot = 0) { c.beginPath(); c.ellipse(x, y, rx, ry, rot, 0, TAU); c.fillStyle = fill; c.fill(); }
+function ln(c, pts, col, w) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.strokeStyle = col; c.lineWidth = w; c.stroke(); }
+function poly(c, pts, fill) { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } }
+function rect(c, x, y, w, h, fill) { c.fillStyle = fill; c.fillRect(x, y, w, h); }
+function blob(c, x, y, rx, ry, rnd, fill, wob = 0.2, n = 9) {
+  const p = []; for (let i = 0; i < n; i++) { const a = (i / n) * TAU, k = 1 + (rnd() - 0.5) * 2 * wob; p.push([x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k]); }
+  const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; c.beginPath(); const s = m(p[n - 1], p[0]); c.moveTo(s[0], s[1]);
+  for (let i = 0; i < n; i++) { const q = m(p[i], p[(i + 1) % n]); c.quadraticCurveTo(p[i][0], p[i][1], q[0], q[1]); } c.closePath(); c.fillStyle = fill; c.fill();
+}
+function lg(c, x0, y0, x1, y1, stops) { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
+function rg(c, x, y, r, stops) { const g = c.createRadialGradient(x, y, 0, x, y, r); stops.forEach(([o, col]) => g.addColorStop(o, col)); return g; }
+function catmull(pts, per = 12) {
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    for (let j = 0; j < per; j++) { const t = j / per, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(k => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3))); }
+  }
+  out.push(pts[pts.length - 1]); return out;
+}
+
+// ---------- foliage ----------
+function rosette(c, x, y, r, rnd, cols) {
+  const n = 5 + Math.floor(rnd() * 2), a0 = rnd() * TAU;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * TAU + (rnd() - 0.5) * 0.3, l = r * (0.85 + rnd() * 0.3);
+    const cx = x + Math.cos(a) * l * 0.55, cy = y + Math.sin(a) * l * 0.55;
+    ell(c, cx, cy, l * 0.52, l * 0.27, cols[Math.floor(rnd() * cols.length)], a);
+    ln(c, [[x + Math.cos(a) * l * 0.15, y + Math.sin(a) * l * 0.15], [x + Math.cos(a) * l * 0.7, y + Math.sin(a) * l * 0.7]], cols[0], 0.6);
+  }
+  ell(c, x, y, r * 0.14, r * 0.14, G[0]);
+}
+function canopy(x, y, r, seed, withShadow = true, sx = 1, sy = 1, lob = 0) { // sx, sy stretch the crown; lob splits it into two heads
+  const rnd = rng(seed);
+  if (withShadow) shadow(x + r * 0.15, y + r * 0.3, r * 1.05 * (sx + lob * 0.25), r * 0.98 * sy, 0.45);
+  sprite(x - r * 1.35, y - r * 1.35, r * 2.7, r * 2.7, c => {
+    if (lob) for (const k of [-1, 1]) blob(c, x + k * r * 0.3 * lob, y - k * r * 0.06, r * 0.74 * sx, r * 0.8 * sy, rnd, G[0], 0.16, 11); else blob(c, x, y, r * 0.97 * sx, r * 0.92 * sy, rnd, G[0], 0.16, 13);
+    const lx = x - r * 0.28, ly = y - r * 0.32, items = [], n = Math.round(20 + r / 3);
+    for (let i = 0; i < n; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * r * (lob ? 0.62 : 0.84), px2 = x + Math.cos(a) * d * sx + (lob ? (i % 2 ? 1 : -1) * r * 0.3 * lob : 0), py2 = y + Math.sin(a) * d * 0.94 * sy - (lob ? (i % 2 ? 1 : -1) * r * 0.06 : 0); items.push({ px2, py2, t: 1 - Math.hypot(px2 - lx, py2 - ly) / (r * 1.45) + (rnd() - 0.5) * 0.22, rr: Math.max(5, r * 0.3 * (0.8 + rnd() * 0.45)) }); }
+    items.sort((a, b) => a.t - b.t);
+    for (const it of items) {
+      const k = Math.max(0, Math.min(3.99, it.t * 4.6)), i = Math.floor(k);
+      ell(c, it.px2 + 1, it.py2 + 2, it.rr * 0.9, it.rr * 0.85, G[0]);
+      rosette(c, it.px2, it.py2, it.rr, rnd, [G[i + 1], G[i + 2], G[Math.min(6, i + 2 + (rnd() < 0.3 ? 1 : 0))]]);
+    }
+  }, { dither: 12 });
+}
+function bush(x, y, r, seed) { shadow(x + 2, y + r * 0.5, r * 1.1, r * 0.5, 0.5); canopy(x, y - r * 0.2, r, seed, false); }
+// ---------- stone, logs, trees ----------
+function rockPaint(c, x, y, r, rnd, moss) {
+  const n = 8, outer = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU + (rnd() - 0.5) * 0.3, k = r * (0.84 + rnd() * 0.3), s = Math.sin(a); outer.push([x + Math.cos(a) * k, y + s * k * (s > 0.2 ? 0.78 : 0.9)]); }
+  const peak = [x - r * 0.1, y - r * 0.3];
+  const inner = outer.map(o => [o[0] + (peak[0] - o[0]) * 0.48 + (rnd() - 0.5) * r * 0.14, o[1] + (peak[1] - o[1]) * 0.48 - r * 0.06]);
+  const facet = (pts, base, k) => {
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length - x, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length - y, m = Math.hypot(cx, cy) || 1;
+    const v = base + k * ((cx * -0.62 + cy * -0.78) / m) + (rnd() - 0.5) * 0.08, col = Gy[Math.max(0, Math.min(5, Math.round(v * 5)))];
+    poly(c, pts, col); c.strokeStyle = col; c.lineWidth = 0.6; c.stroke();
+  };
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; facet([outer[i], outer[j], inner[j], inner[i]], 0.36, 0.3); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; facet([inner[i], inner[j], peak], 0.66, 0.22); }
+  if (moss) { c.save(); poly(c, outer); c.clip(); for (let i = 0; i < 3; i++) blob(c, x - r * 0.3 + rnd() * r * 0.7, y - r * 0.6 + rnd() * r * 0.3, r * (0.22 + rnd() * 0.2), r * 0.16, rnd, i ? G[3] : G[4], 0.3, 8); c.restore(); }
+}
+function rock(x, y, r, seed, moss = true) {
+  shadow(x + r * 0.2, y + r * 0.35, r * 1.15, r * 0.55, 0.5);
+  sprite(x - r * 1.4, y - r * 1.3, r * 2.8, r * 2.4, c => rockPaint(c, x, y, r, rng(seed), moss), { dither: 8 });
+}
+function fallenLog(x, y, len, th, ang, seed) {
+  const rnd = rng(seed), ca = Math.cos(ang), sa = Math.sin(ang);
+  for (let t = -0.5; t <= 0.5; t += 0.1) shadow(x + ca * len * t + 3, y + sa * len * t + th * 0.45, th * 0.75, th * 0.5, 0.82);
+  sprite(x - len * 0.6, y - len * 0.42, len * 1.2, len * 0.84, c => {
+    c.translate(x, y); c.rotate(ang);
+    poly(c, [[-len / 2 + 4, -th / 2], [len / 2 - 3, -th / 2], [len / 2, 0], [len / 2 - 3, th / 2], [-len / 2 + 2, th / 2], [-len / 2 - 3, th * 0.15], [-len / 2 + 3, 0], [-len / 2 - 4, -th * 0.2]]);
+    c.fillStyle = lg(c, 0, -th / 2, 0, th / 2, [[0, Bn[4]], [0.35, Bn[3]], [0.7, Bn[2]], [1, Bn[1]]]); c.fill();
+    c.save(); c.clip();
+    for (let i = 0; i < 26; i++) { const lx = -len / 2 + rnd() * len, ly = -th / 2 + rnd() * th; ln(c, [[lx, ly], [lx + 6 + rnd() * 12, ly]], rnd() < 0.6 ? Bn[1] : Bn[4], 0.8); }
+    for (let i = 0; i < 5; i++) blob(c, -len * 0.38 + rnd() * len * 0.76, -th * 0.3, 5 + rnd() * 7, th * 0.26, rnd, i % 2 ? G[3] : G[4], 0.3, 8);
+    c.restore();
+    ell(c, len / 2 - 2, 0, th * 0.24, th * 0.46, Bn[5]); ell(c, len / 2 - 2, 0, th * 0.1, th * 0.22, Bn[3]);
+  }, { dither: 10 });
+}
+function deadTree(x, y, seed) {
+  const rnd = rng(seed); shadow(x + 6, y + 2, 20, 10, 0.55);
+  sprite(x - 34, y - 48, 68, 64, c => {
+    for (const a of [0.3, 1.5, 2.7, 4.2]) ln(c, [[x, y - 1], [x + Math.cos(a) * 11, y + Math.sin(a) * 6]], Bn[2], 3);
+    poly(c, [[x - 6, y + 1], [x - 5, y - 15], [x + 5, y - 15], [x + 6, y + 1]], Bn[2]); rect(c, x - 5, y - 15, 3, 15, Bn[4]); rect(c, x + 2, y - 15, 3, 15, Bn[1]);
+    rect(c, x - 6, y - 8, 12, 3, Rd[1]); rect(c, x - 6, y - 8, 5, 1, Rd[2]); rect(c, x + 5, y - 6, 2, 5, Rd[1]);
+    const n = 7;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + 0.35 + (rnd() - 0.5) * 0.4, l = 17 + rnd() * 8, m = [x + Math.cos(a) * l * 0.5, y - 18 + Math.sin(a) * l * 0.42], e = [x + Math.cos(a + 0.2) * l, y - 20 + Math.sin(a + 0.2) * l * 0.8];
+      ln(c, [[x, y - 17], m, e], Bn[2], 2.8); ln(c, [[x, y - 18], m], Bn[4], 1.1);
+      ln(c, [m, [x + Math.cos(a - 0.45) * l * 0.85, y - 20 + Math.sin(a - 0.45) * l * 0.7]], Bn[2], 1.6);
+    }
+    ell(c, x, y - 17, 5, 4, Bn[3]); ell(c, x - 1, y - 18, 3, 2.2, Bn[4]);
+  }, { dither: 0 });
+}
+
+// bake a drawing into its own transparent canvas; (ox,oy) is the ground point
+function bake(w, h, ox, oy, fn) {
+  newScene(w, h); const extra = fn(ox, oy) || {};
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  cv.getContext('2d').putImageData(new ImageData(S.d, w, h), 0, 0);
+  return { cv, ox, oy, ...extra };
+}
+
+// ---------- things seen from above ----------
+// mushrooms: round caps, stems hidden beneath
+function mushrooms(x, y, seed, cols) {
+  const rnd = rng(seed), caps = [[0, 0, 6.2], [8, 4, 4.4], [-6, 6, 3.6]];
+  for (const [dx, dy, r] of caps) shadow(x + dx + 1.5, y + dy + 2.5, r + 1, r, 0.55);
+  sprite(x - 16, y - 12, 34, 28, c => {
+    for (const [dx, dy, r] of caps) {
+      const X = x + dx, Y = y + dy;
+      ell(c, X, Y, r, r * 0.94, cols[0]); ell(c, X - 0.4, Y - 0.5, r * 0.84, r * 0.78, cols[1]); ell(c, X - r * 0.28, Y - r * 0.3, r * 0.42, r * 0.36, cols[2]);
+    }
+  }, { dither: 0 });
+  for (const [dx, dy, r] of caps) for (let i = 0; i < Math.round(r); i++) { const a = i / Math.round(r) * TAU + rnd(), d = r * (0.35 + 0.3 * (i % 2)); px(Math.round(x + dx + Math.cos(a) * d), Math.round(y + dy + Math.sin(a) * d * 0.9), CREAM); }
+}
+function branches(x, y, seed) {
+  const rnd = rng(seed); shadow(x + 1, y + 2, 15, 8, 0.6);
+  sprite(x - 20, y - 16, 40, 32, c => {
+    for (let i = 0; i < 4; i++) {
+      const a = -0.35 + rnd() * 0.5, l = 10 + rnd() * 5, oy = (i - 1.5) * 4, dx = Math.cos(a) * l, dy = Math.sin(a) * l * 0.8;
+      ln(c, [[x - dx, y + oy - dy], [x + dx, y + oy + dy]], i % 2 ? Bn[4] : Bn[3], 2.6); ln(c, [[x - dx, y + oy - dy - 0.8], [x + dx, y + oy + dy - 0.8]], Bn[5], 0.9);
+      ln(c, [[x + dx * 0.3, y + oy + dy * 0.3], [x + dx * 0.55, y + oy + dy * 0.3 - 5]], Bn[3], 1.4);
+    }
+  }, { dither: 0 });
+}
+function stump(x, y) {
+  shadow(x + 2, y + 2, 12, 9, 0.55);
+  sprite(x - 14, y - 13, 28, 26, c => {
+    for (const a of [0.5, 1.9, 3.4, 5]) ln(c, [[x, y], [x + Math.cos(a) * 11, y + Math.sin(a) * 9]], Bn[2], 4);
+    ell(c, x, y + 1.5, 8.6, 7.6, Bn[2]); ell(c, x, y - 0.5, 8, 7, Bn[5]); ell(c, x, y - 0.5, 5.8, 5, Bn[4]); ell(c, x, y - 0.5, 4.4, 3.7, Bn[5]); ell(c, x, y - 0.5, 2, 1.6, Bn[3]);
+  }, { dither: 0 });
+}
+function woodPile(x, y) { // cut logs lying side by side
+  shadow(x + 2, y + 2, 17, 13, 0.55);
+  sprite(x - 18, y - 14, 36, 28, c => {
+    for (let i = 0; i < 4; i++) { const Y = y - 9 + i * 5.6, X = x - 13 + (i % 2) * 2; rect(c, X, Y - 2.4, 24, 5, Bn[3]); rect(c, X, Y - 2.4, 24, 2, Bn[4]); rect(c, X, Y + 2, 24, 0.8, Bn[1]); ell(c, X, Y, 1.6, 2.5, Bn[6]); ell(c, X + 24, Y, 1.6, 2.5, Bn[5]); }
+  }, { dither: 0 });
+}
+function fireRing(x, y) {
+  shadow(x + 1, y + 2, 17, 14, 0.6);
+  sprite(x - 18, y - 16, 36, 32, c => {
+    ell(c, x, y, 12, 10.5, Bn[0]);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU + 0.3, X = x + Math.cos(a) * 13, Y = y + Math.sin(a) * 11; ell(c, X, Y, 3.4, 3, i % 2 ? Gy[3] : Gy[2]); ell(c, X - 0.7, Y - 0.8, 1.8, 1.4, Gy[4]); }
+    for (const a of [0.4, 1.5, 2.6]) { ln(c, [[x - Math.cos(a) * 8, y - Math.sin(a) * 7], [x + Math.cos(a) * 8, y + Math.sin(a) * 7]], Bn[2], 3); ln(c, [[x - Math.cos(a) * 8, y - Math.sin(a) * 7 - 0.8], [x + Math.cos(a) * 8, y + Math.sin(a) * 7 - 0.8]], Bn[4], 0.9); }
+  }, { dither: 0 });
+}
+function flameArt(k) { // fire looked down on: a flickering star, not a tall flame
+  return bake(28, 28, 14, 14, (x, y) => {
+    const rnd = rng(500 + k);
+    sprite(0, 0, 28, 28, c => { for (const [r, col] of [[9, '#c8641e'], [6, '#e89a32'], [3.2, AMBER]]) { const p = []; for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, q = r * (i % 2 ? 0.6 : 0.85 + rnd() * 0.4); p.push([x + Math.cos(a) * q, y - 1 + Math.sin(a) * q * 0.95]); } poly(c, p, col); } }, { dither: 0, outline: false });
+  });
+}
+function rags(x, y) { // what is left of a tent: the cloth lying flat and torn, one pole still up, one snapped
+  shadow(x + 3, y + 4, 30, 15, 0.4);
+  sprite(x - 40, y - 30, 80, 56, c => {
+    poly(c, [[x - 30, y - 6], [x - 8, y - 13], [x + 14, y - 9], [x + 30, y - 2], [x + 24, y + 9], [x + 6, y + 6], [x - 4, y + 13], [x - 22, y + 10], [x - 33, y + 3]], Cl[1]);
+    poly(c, [[x - 26, y - 5], [x - 8, y - 11], [x + 6, y - 7], [x - 2, y + 3], [x - 20, y + 5]], Cl[2]);
+    poly(c, [[x + 8, y - 6], [x + 26, y - 1], [x + 20, y + 6], [x + 9, y + 3]], Cl[0]);
+    ln(c, [[x - 8, y - 12], [x - 2, y + 3], [x - 5, y + 12]], Cl[0], 1); ln(c, [[x + 6, y - 7], [x + 9, y + 4]], Cl[3], 1);
+    ln(c, [[x + 30, y + 12], [x + 4, y + 16]], Bn[3], 2); ln(c, [[x + 30, y + 11], [x + 4, y + 15]], Bn[5], 0.8);
+    ln(c, [[x - 30, y + 2], [x - 34, y - 20]], Bn[2], 2.2); ln(c, [[x - 31, y + 2], [x - 35, y - 20]], Bn[5], 0.8);
+    ln(c, [[x - 34, y - 19], [x - 22, y - 6]], Bn[1], 0.8);
+  });
+}
+function shelter(x, y) { // canvas ridge shelter from above
+  shadow(x + 5, y + 5, 40, 27, 0.55);
+  sprite(x - 42, y - 32, 84, 64, c => {
+    poly(c, [[x - 34, y - 22], [x + 32, y - 25], [x + 35, y - 1], [x - 36, y + 1]], Cl[2]);
+    poly(c, [[x - 36, y + 1], [x + 35, y - 1], [x + 33, y + 23], [x - 34, y + 24]], Cl[1]);
+    poly(c, [[x - 33, y - 21], [x - 6, y - 22], [x - 14, y - 3], [x - 35, y - 1]], Cl[3]);
+    ln(c, [[x - 37, y], [x + 36, y - 2]], Bn[3], 2.4); ln(c, [[x - 37, y - 1], [x + 36, y - 3]], Bn[5], 0.9);
+    for (const u of [-18, 2, 20]) { ln(c, [[x + u, y], [x + u - 2, y + 22]], Cl[0], 1); ln(c, [[x + u, y - 2], [x + u + 2, y - 22]], Cl[1], 1); }
+    for (const [a, b] of [[-34, -22], [32, -25], [33, 23], [-34, 24]]) { ln(c, [[x + a, y + b], [x + a * 1.16, y + b * 1.18]], Bn[5], 1); }
+  }, { dither: 4 });
+}
+function bedroll(x, y) { shadow(x + 1, y + 2, 13, 19, 0.6); sprite(x - 14, y - 20, 28, 40, c => { c.beginPath(); c.roundRect(x - 10, y - 17, 20, 34, 4); c.fillStyle = Rd[0]; c.fill(); c.beginPath(); c.roundRect(x - 9, y - 16, 12, 32, 4); c.fillStyle = Rd[1]; c.fill(); c.beginPath(); c.roundRect(x - 8, y - 15, 16, 8, 3); c.fillStyle = Hl[1]; c.fill(); rect(c, x - 10, y - 4, 20, 1.4, Cl[3]); }, { dither: 0 }); }
+// what other travellers left behind; `done` = already searched
+function coldRing(x, y) { // dead fire: ash and charred ends, one stone kicked loose
+  shadow(x + 1, y + 2, 16, 13, 0.62);
+  sprite(x - 24, y - 18, 48, 38, c => {
+    ell(c, x, y, 12, 10.5, Gy[0]); ell(c, x + 1, y + 1, 8.5, 7, Gy[2]); ell(c, x - 1, y, 5, 4, Gy[3]);
+    for (let i = 0; i < 10; i++) { if (i === 7) continue; const a = i / 10 * TAU + 0.3, X = x + Math.cos(a) * 13, Y = y + Math.sin(a) * 11; ell(c, X, Y, 3.4, 3, i % 2 ? Gy[3] : Gy[2]); ell(c, X - 0.7, Y - 0.8, 1.8, 1.4, Gy[4]); }
+    ell(c, x + 19, y - 9, 3.2, 2.8, Gy[2]); ell(c, x + 18.4, y - 9.8, 1.7, 1.3, Gy[4]);
+    ln(c, [[x - 7, y + 3], [x + 1, y - 2]], Bn[0], 3); ln(c, [[x + 3, y + 5], [x + 7, y - 1]], Bn[0], 2.6); ln(c, [[x - 7, y + 2.4], [x - 5, y + 1.2]], Bn[3], 1);
+  }, { dither: 0 });
+}
+function oldPack(x, y, done) {
+  shadow(x + 2, y + 2, 13, 11, 0.55);
+  sprite(x - 16, y - 15, 32, 30, c => {
+    c.save(); c.translate(x, y); c.rotate(0.3);
+    c.beginPath(); c.roundRect(-9, -8, 18, 17, 4); c.fillStyle = Bn[2]; c.fill();
+    if (done) { ell(c, 0, -1, 6.5, 5.5, Bn[0]); poly(c, [[-8, -7], [8, -7], [6, -13], [-6, -12]], Bn[3]); }
+    else { c.beginPath(); c.roundRect(-8, -8, 15, 11, 3); c.fillStyle = Bn[3]; c.fill(); rect(c, -7, -7, 11, 1.4, Bn[5]); rect(c, -5, -8, 2, 14, Bn[1]); rect(c, 3, -8, 2, 14, Bn[1]); rect(c, -5, 2, 2, 2, Gy[4]); rect(c, 3, 2, 2, 2, Gy[4]); }
+    ln(c, [[-9, 3], [-13, 7], [-9, 10]], Bn[1], 1.8); c.restore();
+  }, { dither: 0 });
+}
+function fallenCanvas(x, y, done) { // a shelter that came down long ago; only its poles stay once the cloth is taken
+  if (!done) shadow(x + 3, y + 3, 27, 18, 0.55);
+  sprite(x - 34, y - 24, 68, 48, c => {
+    ln(c, [[x - 28, y + 12], [x + 20, y - 14]], Bn[2], 2.8); ln(c, [[x - 28, y + 11.2], [x + 20, y - 14.8]], Bn[4], 0.9); ln(c, [[x - 8, y - 18], [x + 26, y + 15]], Bn[2], 2.6); ln(c, [[x - 8, y - 18.8], [x + 26, y + 14.2]], Bn[4], 0.9);
+    if (done) return;
+    poly(c, [[x - 24, y - 6], [x - 14, y - 16], [x + 2, y - 13], [x + 9, y - 17], [x + 22, y - 8], [x + 19, y + 1], [x + 24, y + 9], [x + 10, y + 12], [x + 4, y + 17], [x - 6, y + 11], [x - 17, y + 15], [x - 19, y + 4]], Cl[1]);
+    poly(c, [[x - 22, y - 6], [x - 13, y - 15], [x + 1, y - 12], [x - 3, y - 2], [x - 16, y + 3]], Cl[2]); poly(c, [[x + 3, y - 12], [x + 9, y - 16], [x + 20, y - 8], [x + 8, y - 1]], Cl[2]); poly(c, [[x - 19, y - 7], [x - 12, y - 13], [x - 5, y - 12], [x - 10, y - 5]], Cl[3]);
+    ln(c, [[x - 16, y + 4], [x - 2, y], [x + 8, y + 3], [x + 20, y + 1]], Cl[0], 1.3); ln(c, [[x - 2, y], [x + 3, y - 12]], Cl[0], 1.2); ln(c, [[x - 4, y + 9], [x + 2, y + 3]], Cl[0], 1); ell(c, x + 13, y + 6, 3, 2, Bn[0]);
+  }, { dither: 4 });
+}
+function crate(x, y, done) {
+  shadow(x + 3, y + 3, 14, 12, 0.55);
+  sprite(x - 17, y - 16, 36, 34, c => {
+    c.save(); c.translate(x, y); c.rotate(-0.22); rect(c, -11, -10, 22, 20, Bn[2]);
+    if (done) { rect(c, -9, -8, 18, 16, Bn[0]); rect(c, -11, -10, 22, 2, Bn[5]); rect(c, -11, -10, 2, 20, Bn[4]); rect(c, 9, -10, 2, 20, Bn[3]); rect(c, -11, 8, 22, 2, Bn[3]); c.rotate(0.5); rect(c, 8, 6, 5, 14, Bn[4]); }
+    else { for (let i = 0; i < 4; i++) { rect(c, -11, -10 + i * 5, 22, 4.2, i % 2 ? Bn[3] : Bn[4]); rect(c, -11, -10 + i * 5, 22, 1, Bn[5]); } rect(c, -9, -10, 3, 20, Bn[2]); rect(c, 6, -10, 3, 20, Bn[2]); rect(c, 0, -5, 5, 4, Bn[0]); }
+    c.restore();
+  }, { dither: 0 });
+}
+function trapBench(x, y) { // where he builds his traps: jaws half put together, springs, a file, a spool of wire
+  shadow(x + 4, y + 5, 23, 14, 0.6);
+  sprite(x - 26, y - 20, 54, 42, c => {
+    for (const [a, b] of [[-19, 8], [16, 8]]) rect(c, x + a, y + b, 4, 7, Bn[1]);
+    rect(c, x - 22, y - 12, 44, 22, Bn[2]); for (let i = 0; i < 4; i++) { rect(c, x - 22, y - 12 + i * 5, 44, 4.4, i % 2 ? Bn[3] : Bn[4]); rect(c, x - 22, y - 12 + i * 5, 44, 1, Bn[5]); } rect(c, x - 22, y + 7.6, 44, 3.4, Bn[1]);
+    c.strokeStyle = Gy[4]; c.lineWidth = 1.6; c.beginPath(); c.arc(x - 10, y - 2, 6, Math.PI, 0); c.stroke(); c.strokeStyle = Gy[3]; c.beginPath(); c.arc(x - 10, y - 1, 6, 0, Math.PI); c.stroke();
+    for (let i = 0; i < 5; i++) rect(c, x - 15 + i * 2.5, y - 3, 1, 2, Gy[5]); rect(c, x - 12, y - 2, 4, 3, Gy[2]);
+    for (let i = 0; i < 4; i++) rect(c, x + 2 + i * 2, y - 9 + (i % 2), 1, 4, Gy[5]); ln(c, [[x + 1, y + 3], [x + 13, y + 1]], Gy[4], 1.4); rect(c, x + 12, y, 5, 2, Bn[6]);
+    c.fillStyle = Cl[3]; c.beginPath(); c.arc(x + 15, y - 7, 3.4, 0, 7); c.fill(); c.fillStyle = Bn[1]; c.beginPath(); c.arc(x + 15, y - 7, 1.2, 0, 7); c.fill();
+    for (const [a, b] of [[-3, 4], [5, -3], [-18, 5], [8, 5]]) rect(c, x + a, y + b, 2, 1, Gy[5]);
+  }, { dither: 0 });
+}
+function barrel(x, y) { shadow(x + 3, y + 3, 10, 7, 0.6); sprite(x - 11, y - 14, 22, 24, c => { c.fillStyle = Bn[2]; c.beginPath(); c.ellipse(x, y - 2, 8.5, 8, 0, 0, 7); c.fill(); rect(c, x - 8.5, y - 2, 17, 6, Bn[2]); c.fillStyle = Bn[4]; c.beginPath(); c.ellipse(x, y - 4, 8, 6.5, 0, 0, 7); c.fill(); c.strokeStyle = Gy[3]; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y - 4, 8, 6.5, 0, 0, 7); c.stroke(); rect(c, x - 1, y - 10, 1, 12, Bn[2]); rect(c, x + 3, y - 9, 1, 10, Bn[3]); rect(c, x - 5, y - 9, 1, 10, Bn[3]); }, { dither: 0 }); }
+function stool(x, y) { shadow(x + 2, y + 2, 6, 4, 0.5); sprite(x - 8, y - 9, 16, 16, c => { c.fillStyle = Bn[2]; c.beginPath(); c.ellipse(x, y - 1, 5.5, 4.6, 0, 0, 7); c.fill(); c.fillStyle = Bn[5]; c.beginPath(); c.ellipse(x, y - 2.5, 5, 4, 0, 0, 7); c.fill(); rect(c, x - 3, y - 3, 6, 1, Bn[4]); }, { dither: 0 }); }
+function workbench(x, y) { // a thick table from above: planks, a vice, a hammer and shavings
+  shadow(x + 4, y + 5, 25, 16, 0.6);
+  sprite(x - 28, y - 22, 58, 46, c => {
+    for (const [a, b] of [[-21, 9], [18, 9]]) rect(c, x + a, y + b, 4, 7, Bn[1]);
+    rect(c, x - 24, y - 13, 48, 24, Bn[2]); for (let i = 0; i < 4; i++) { rect(c, x - 24, y - 13 + i * 5.4, 48, 4.7, i % 2 ? Bn[4] : Bn[3]); rect(c, x - 24, y - 13 + i * 5.4, 48, 1, Bn[5]); } rect(c, x - 24, y + 8.4, 48, 3.6, Bn[1]);
+    rect(c, x - 23, y - 12, 7, 9, Gy[2]); rect(c, x - 23, y - 12, 7, 2, Gy[4]); rect(c, x - 21, y - 3, 2, 5, Gy[3]);
+    ln(c, [[x - 6, y + 3], [x + 6, y - 5]], Bn[6], 2); poly(c, [[x + 3, y - 10], [x + 7, y - 11], [x + 11, y - 5], [x + 8, y - 2]], Gy[3]); ln(c, [[x + 5, y - 10], [x + 9, y - 4]], Gy[5], 1);
+    rect(c, x + 13, y + 1, 7, 4, Cl[2]); rect(c, x + 13, y + 1, 7, 1, Cl[3]); for (const [a, b] of [[-12, 4], [-9, -1], [12, -8], [17, -6]]) rect(c, x + a, y + b, 2, 1, Bn[6]);
+  }, { dither: 0 });
+}
+function chest(x, y) { // a banded storage chest
+  shadow(x + 3, y + 4, 17, 12, 0.6);
+  sprite(x - 19, y - 17, 40, 36, c => {
+    rect(c, x - 14, y - 11, 28, 21, Bn[2]); for (let i = 0; i < 3; i++) { rect(c, x - 14, y - 11 + i * 4.6, 28, 4, i % 2 ? Bn[3] : Bn[4]); rect(c, x - 14, y - 11 + i * 4.6, 28, 1, Bn[5]); } rect(c, x - 14, y + 3, 28, 8, Bn[2]); rect(c, x - 14, y + 3, 28, 1, Bn[0]);
+    for (const a of [-10, 7]) { rect(c, x + a, y - 11, 3, 22, Gy[2]); rect(c, x + a, y - 11, 1, 22, Gy[4]); } rect(c, x - 2, y + 1, 4, 5, Gy[3]); rect(c, x - 1, y + 3, 1, 2, Bn[0]);
+  }, { dither: 0 });
+}
+function brokenWheel(x, y) {
+  shadow(x + 1, y + 2, 17, 14, 0.62);
+  sprite(x - 20, y - 18, 40, 36, c => {
+    c.beginPath(); c.ellipse(x, y, 15, 13.2, 0, 0.5, 5.3); c.strokeStyle = Gy[1]; c.lineWidth = 4.6; c.stroke(); c.strokeStyle = Bn[3]; c.lineWidth = 2.6; c.stroke();
+    for (const a of [0.9, 1.7, 2.5, 3.3, 4.1, 4.9]) ln(c, [[x, y], [x + Math.cos(a) * (a === 2.5 ? 7 : 13), y + Math.sin(a) * (a === 2.5 ? 6 : 11)]], Bn[4], 1.8);
+    ell(c, x, y, 3.4, 3, Gy[2]); ell(c, x - 0.5, y - 0.6, 1.6, 1.3, Gy[4]); ln(c, [[x + 14, y + 1], [x + 18, y + 7]], Bn[3], 2.2);
+  }, { dither: 0 });
+}
+function stones(x, y, seed) {
+  const rnd = rng(seed), l = [[-4, -2, 4.6], [5, 0, 3.8], [0, 5, 3.4]]; for (const [a, b, q] of l) shadow(x + a + 1, y + b + 2, q + 1.4, q, 0.55);
+  sprite(x - 14, y - 12, 28, 26, c => { for (const [a, b, q] of l) { const w = 0.85 + rnd() * 0.2; ell(c, x + a, y + b, q, q * 0.85 * w, Gy[2]); ell(c, x + a - 0.6, y + b - 0.8, q * 0.75, q * 0.55, Gy[3]); ell(c, x + a - 1.2, y + b - 1.3, q * 0.38, q * 0.28, Gy[4]); } }, { dither: 0 });
+}
+// tall grass to hide in: rows of blades, each row its own picture so he can stand among them
+function grassRow(x, y, seed, w) {
+  const rnd = rng(seed); shadow(x, y + 1, w + 2, 5, 0.75);
+  sprite(x - 38, y - 28, 76, 38, c => {
+    for (let i = 0; i < w * 1.5; i++) { const a = (rnd() + rnd() - 1) * w, b = (rnd() - 0.5) * 7, h = (7 + rnd() * 10) * (1 - 0.45 * Math.abs(a) / w), l = (rnd() - 0.5) * 9 + a * 0.4; ln(c, [[x + a, y + b], [x + a + l * 0.35, y + b - h * 0.65], [x + a + l, y + b - h]], G[2 + (rnd() * 3 | 0)], 1.6); }
+    for (let i = 0; i < w * 0.3; i++) { const a = (rnd() - 0.5) * w * 1.4, h = 9 + rnd() * 9, l = (rnd() - 0.5) * 7 + a * 0.3; ln(c, [[x + a, y], [x + a + l * 0.4, y - h * 0.6], [x + a + l, y - h]], rnd() < 0.3 ? Dt[4] ?? G[5] : G[5], 1); }
+  }, { dither: 0 });
+}
+// one small clump of tall grass, bent sideways by `bend` (-3 to 3). A patch is made of many of these, each moving on its own.
+function grassTuft(x, y, seed, bend) {
+  const rnd = rng(seed);
+  sprite(x - 24, y - 34, 48, 38, c => {
+    for (let i = 0; i < 7; i++) {
+      const a = (rnd() - 0.5) * 11, b = (rnd() - 0.5) * 4, h = 17 + rnd() * 12, l = (rnd() - 0.5) * 9 + bend * (3.4 + rnd() * 2), drop = Math.abs(bend) * 1.7, col = 1 + (i > 1) + (rnd() * 2.6 | 0), X = x + a, Y = y + b, m = [X + l * 0.35, Y - h * 0.58], e = [X + l, Y - h + drop];
+      ln(c, [[X, Y], m, e], G[col], i < 2 ? 2.4 : 1.6); if (i > 3) { const q = rnd() < 0.5 ? -1 : 1; ln(c, [m, [m[0] + q * 4 + bend, m[1] - 3]], G[col + 1], 1.3); } // a leaf off the stem
+    }
+    const h = 20 + rnd() * 8, l = (rnd() - 0.5) * 6 + bend * 4.4; ln(c, [[x, y], [x + l * 0.35, y - h * 0.6], [x + l, y - h]], rnd() < 0.4 ? '#7d7a5c' : G[5], 1);
+  }, { dither: 0, outline: false });
+}
+// trailing vine: long pale runners hanging over a dark mound, small dull flowers. Stripped, only the twigs are left.
+const Vn = ['#1f2a1c', '#2f4426', '#456031', '#5f7d3d', '#86a04e'], VPAL = [...Vn, '#7a6a48', '#a58f86', '#d3c3ae', ...Bn, OUT].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+function vineBush(x, y, full) {
+  const rnd = rng(full ? 41 : 42); shadow(x + 3, y + 5, 25, 14, 0.6);
+  sprite(x - 34, y - 34, 68, 58, c => {
+    if (full) { blob(c, x, y - 6, 20, 15, rnd, Vn[0], 0.18, 11); blob(c, x - 2, y - 10, 15, 10, rnd, Vn[1], 0.2, 9); }
+    if (!full) { for (let i = 0; i < 9; i++) { const a = -Math.PI * (0.08 + 0.84 * i / 8), l = 15 + rnd() * 6; ln(c, [[x, y + 2], [x + Math.cos(a) * l * 0.5, y - 4 + Math.sin(a) * l * 0.6], [x + Math.cos(a + 0.25) * l, y - 4 + Math.sin(a + 0.25) * l * 0.9]], i % 2 ? Bn[3] : Bn[2], 2); } return; }
+    for (let i = 0; i < 13; i++) { // ropes of vine arch over the mound and trail onto the ground, leaf by leaf, brighter where they catch light
+      const a = i / 13 * TAU + 0.2 + rnd() * 0.2, far = 20 + (i * 5 % 11), ex = x + Math.cos(a) * far, ey = y + 2 + Math.sin(a) * far * 0.5, m = [x + Math.cos(a) * far * 0.8, y - 25 + Math.sin(a) * 10], at = t => [(1 - t) ** 2 * x + 2 * (1 - t) * t * m[0] + t * t * ex, (1 - t) ** 2 * (y - 15) + 2 * (1 - t) * t * m[1] + t * t * ey];
+      const arc = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map(at); ln(c, arc.map(p => [p[0], p[1] + 1.5]), Vn[0], 4); ln(c, arc, '#7a6a48', 1.4);
+      for (let k = 1; k <= 5; k++) { const [X, Y] = at(k / 5.2), lit = Y < y - 8 ? 1 : 0; for (const q of [-1, 1]) { poly(c, [[X, Y], [X + q * 2.5, Y - 2.2], [X + q * 5, Y + 0.6], [X + q * 2, Y + 1.8]], Vn[2 + lit]); rect(c, Math.round(X + q * 2.5), Math.round(Y - 1), 1, 1, Vn[3 + lit]); } }
+    }
+    for (const [a, b] of [[-9, -14], [4, -19], [13, -9], [-16, -3], [2, -6], [9, 4]]) { rect(c, x + a, y + b, 3, 3, '#a58f86'); rect(c, x + a, y + b, 2, 2, '#d3c3ae'); }
+  }, { dither: 0, pal: VPAL });
+}
+// a washed-out hole in the road, with splinters of someone else's wheel in it
+function roadHole(x, y) {
+  sprite(x - 24, y - 18, 48, 36, c => {
+    const rnd = rng(9); blob(c, x, y, 18, 12, rnd, Dt[1], 0.2, 12); blob(c, x, y + 1, 15, 9.5, rnd, Dt[0], 0.16, 11); blob(c, x, y + 1.5, 12.5, 7.5, rnd, '#15110f', 0.12, 10);
+    ln(c, [[x - 13, y - 7], [x - 6, y - 11], [x + 4, y - 10.5]], Dt[3], 1.6); ln(c, [[x - 9, y + 4], [x + 2, y + 1]], Bn[3], 2.2); ln(c, [[x - 9, y + 3.4], [x + 2, y + 0.4]], Bn[5], 0.8); ln(c, [[x + 5, y + 5], [x + 10, y - 1]], Bn[2], 2);
+    for (const [a, b] of [[-20, 3], [17, 8], [19, -6], [-15, 11]]) ell(c, x + a, y + b, 1.8, 1.3, Dt[3]);
+  }, { dither: 0, outline: false });
+}
+function wheelShard(x, y) {
+  shadow(x + 1, y + 2, 12, 6, 0.6);
+  sprite(x - 16, y - 12, 32, 24, c => { c.strokeStyle = Gy[1]; c.lineWidth = 5; c.beginPath(); c.ellipse(x, y + 8, 13, 12, 0, -2.6, -0.6); c.stroke(); c.strokeStyle = Bn[4]; c.lineWidth = 2.6; c.beginPath(); c.ellipse(x, y + 9, 11, 10, 0, -2.6, -0.6); c.stroke(); ln(c, [[x - 1, y - 1], [x + 2, y + 6]], Bn[5], 1.8); }, { dither: 0 });
+}
+function cartWreck(x, y) {
+  shadow(x + 2, y + 2, 42, 24, 0.6);
+  sprite(x - 50, y - 36, 100, 72, c => {
+    const plank = (a, b, l, r, col) => { c.save(); c.translate(x + a, y + b); c.rotate(r); rect(c, -l / 2, -3, l, 6, col); rect(c, -l / 2, -3, l, 1.4, Bn[5]); rect(c, l / 2 - 2, -3, 2, 6, Bn[1]); c.restore(); };
+    poly(c, [[x - 26, y - 14], [x + 4, y - 19], [x + 20, y - 8], [x + 14, y + 12], [x - 12, y + 16], [x - 30, y + 5]], Bn[1]); plank(-12, -10, 40, 0.1, Bn[3]); plank(-8, 2, 44, -0.16, Bn[2]); plank(2, 11, 36, 0.24, Bn[3]); plank(27, -7, 34, 0.9, Bn[4]); plank(-31, 9, 24, -1.1, Bn[3]); plank(30, 15, 26, -0.4, Bn[2]);
+    poly(c, [[x - 18, y - 8], [x - 2, y - 13], [x + 9, y - 4], [x + 4, y + 6], [x - 9, y + 4], [x - 16, y + 8]], Cl[1]); poly(c, [[x - 16, y - 7], [x - 3, y - 12], [x + 2, y - 4], [x - 9, y]], Cl[2]);
+  }, { dither: 0 }); brokenWheel(x + 26, y - 18);
+}
+const ITEM = {
+  vine: (c, x, y) => { for (const [a, b, k] of [[-4, 0, 2], [0, 1, 3], [4, -1, 2]]) { ln(c, [[x, y - 5], [x + a * 1.3, y - 1], [x + a, y + 5]], Vn[k], 1.6); ell(c, x + a * 1.2 + 1, y + b, 1.7, 1.2, Vn[4]); ell(c, x + a - 1, y + b + 3, 1.6, 1.1, Vn[3]); } },
+  ghillie: (c, x, y) => { poly(c, [[x, y - 7], [x + 4, y - 3], [x + 6, y + 5], [x - 6, y + 5], [x - 4, y - 3]], Vn[1]); for (let i = -5; i <= 5; i += 2) ln(c, [[x + i * 0.5, y - 4 + Math.abs(i) * 0.6], [x + i, y + 6 - (i & 2)]], Vn[2 + (i & 2) / 2], 1.3); ell(c, x, y - 2, 1.8, 2, OUT); },
+  mushroom: (c, x, y) => { ell(c, x, y, 4.6, 4.3, Rd[1]); ell(c, x - 1, y - 1, 2.2, 2, Rd[2]); rect(c, x + 1, y + 1, 1, 1, CREAM); rect(c, x - 2, y + 1, 1, 1, CREAM); rect(c, x, y - 3, 1, 1, CREAM); },
+  wood: (c, x, y) => { ln(c, [[x - 4, y + 2.5], [x + 4, y - 2.5]], Bn[4], 4); ln(c, [[x - 4, y + 1.5], [x + 3.5, y - 3.5]], Bn[6], 1); ell(c, x + 4, y - 2.5, 1.6, 2, Bn[6]); },
+  stone: (c, x, y) => { poly(c, [[x - 5, y + 1], [x - 2, y - 4], [x + 3, y - 4], [x + 5, y], [x + 3, y + 4], [x - 3, y + 4]], Gy[2]); poly(c, [[x - 3, y], [x - 1, y - 3], [x + 2, y - 3], [x + 1, y]], Gy[4]); },
+  cloth: (c, x, y) => { rect(c, x - 5, y - 4, 10, 8, Cl[2]); rect(c, x - 5, y - 4, 10, 2, Cl[3]); rect(c, x - 5, y, 10, 1, Cl[0]); rect(c, x + 2, y + 1, 3, 3, Cl[1]); },
+  stew: (c, x, y) => { ell(c, x, y, 5.4, 5, Bn[3]); ell(c, x, y, 4, 3.6, Bn[1]); ell(c, x - 1, y - 1, 1.8, 1.5, Rd[2]); ell(c, x + 2, y + 1, 1.5, 1.2, Rd[1]); rect(c, x - 2, y + 2, 1, 1, CREAM); },
+  axe: (c, x, y) => { ln(c, [[x - 4, y + 5], [x + 2, y - 3]], Bn[4], 2); poly(c, [[x - 2, y - 4], [x + 2, y - 6], [x + 6, y - 1], [x + 3, y + 1]], Gy[3]); ln(c, [[x + 2, y - 5], [x + 5, y - 1]], Gy[5], 1); ln(c, [[x, y - 3], [x + 2, y - 1]], Cl[3], 1.4); },
+  bag: (c, x, y) => { c.beginPath(); c.roundRect(x - 5, y - 4, 10, 9, 2); c.fillStyle = Bn[3]; c.fill(); rect(c, x - 5, y - 4, 10, 4, Bn[4]); rect(c, x - 3, y - 4, 1, 7, Bn[1]); rect(c, x + 2, y - 4, 1, 7, Bn[1]); rect(c, x - 2, y - 6, 4, 2, Bn[2]); },
+  newcart: (c, x, y) => { rect(c, x - 6, y - 4, 10, 7, Bn[4]); rect(c, x - 6, y - 4, 10, 1, Bn[6]); rect(c, x - 5, y - 2, 8, 3, Cl[2]); rect(c, x + 4, y - 2, 3, 1, Bn[5]); rect(c, x + 4, y + 1, 3, 1, Bn[5]); ell(c, x - 1, y + 3.5, 3.2, 2.8, Gy[1]); ell(c, x - 1, y + 3.5, 1.8, 1.5, Bn[5]); },
+  mend: (c, x, y) => { ln(c, [[x - 4, y + 5], [x + 2, y - 2]], Bn[5], 2.2); poly(c, [[x - 2, y - 5], [x + 1, y - 6], [x + 6, y - 1], [x + 4, y + 2]], Gy[3]); ln(c, [[x, y - 5], [x + 5, y - 1]], Gy[5], 1); },
+  bench: (c, x, y) => { rect(c, x - 6, y - 3, 12, 4, Bn[4]); rect(c, x - 6, y - 3, 12, 1, Bn[6]); rect(c, x - 5, y + 1, 2, 5, Bn[2]); rect(c, x + 3, y + 1, 2, 5, Bn[2]); ln(c, [[x - 1, y - 3], [x + 2, y - 6]], Gy[4], 1.6); },
+  chest: (c, x, y) => { rect(c, x - 6, y - 4, 12, 9, Bn[3]); rect(c, x - 6, y - 4, 12, 3, Bn[5]); rect(c, x - 6, y - 1, 12, 1, Bn[0]); rect(c, x - 1, y - 2, 2, 3, Gy[4]); rect(c, x - 5, y - 4, 1, 9, Gy[3]); rect(c, x + 4, y - 4, 1, 9, Gy[3]); },
+  sharp: (c, x, y) => { ln(c, [[x - 5, y + 6], [x + 1, y - 3]], Bn[4], 2); poly(c, [[x - 4, y - 5], [x + 2, y - 7], [x + 7, y + 1], [x + 3, y + 2]], Gy[4]); ln(c, [[x + 2, y - 7], [x + 7, y + 1]], CREAM, 1.4); },
+  sides: (c, x, y) => { for (let i = 0; i < 3; i++) { rect(c, x - 6, y - 5 + i * 4, 12, 3, Bn[3 + (i === 0)]); rect(c, x - 6, y - 5 + i * 4, 12, 1, Bn[5 + (i === 0)]); } rect(c, x - 5, y - 5, 2, 11, Bn[1]); rect(c, x + 3, y - 5, 2, 11, Bn[1]); },
+  wheels: (c, x, y) => { ell(c, x, y, 6.4, 6.4, Gy[3]); ell(c, x, y, 4.6, 4.6, Bn[4]); ell(c, x, y, 3.4, 3.4, Bn[0]); ln(c, [[x - 4, y], [x + 4, y]], Bn[5], 1.3); ln(c, [[x, y - 4], [x, y + 4]], Bn[5], 1.3); rect(c, x - 1, y - 1, 2, 2, Gy[5]); },
+  armour: (c, x, y) => { poly(c, [[x - 6, y - 5], [x, y - 7], [x + 6, y - 5], [x + 5, y + 2], [x, y + 7], [x - 5, y + 2]], Gy[2]); poly(c, [[x - 4, y - 4], [x, y - 5], [x, y + 5], [x - 3, y + 1]], Gy[4]); },
+  tent: (c, x, y) => { poly(c, [[x, y - 5], [x + 6, y + 4], [x - 6, y + 4]], Cl[2]); poly(c, [[x, y - 5], [x - 6, y + 4], [x - 2, y + 4]], Cl[3]); poly(c, [[x, y - 1], [x + 2, y + 4], [x - 2, y + 4]], Bn[0]); },
+};
+Object.assign(ITEM, { food: ITEM.stew,
+  med: (c, x, y) => { rect(c, x - 6, y - 4, 12, 9, CREAM); rect(c, x - 6, y + 3, 12, 2, Cl[2]); rect(c, x - 1, y - 3, 2, 6, Rd[1]); rect(c, x - 3, y - 1, 6, 2, Rd[1]); },
+  flask: (c, x, y) => { rect(c, x - 3, y - 1, 7, 7, '#2a2219'); rect(c, x - 2, y, 5, 5, '#8a6a2a'); rect(c, x - 2, y, 1, 4, '#d0a84c'); rect(c, x - 1, y - 3, 3, 2, Gy[3]); rect(c, x, y - 5, 2, 2, '#d8d2bc'); rect(c, x + 1, y - 7, 2, 2, '#e2705a'); rect(c, x + 1, y - 6, 1, 1, '#ffe9a8'); },
+  oil: (c, x, y) => { rect(c, x - 3, y - 2, 7, 8, '#2a2219'); rect(c, x - 2, y - 1, 5, 6, '#8a6a2a'); rect(c, x - 2, y - 1, 1, 5, '#d0a84c'); rect(c, x - 1, y - 5, 3, 3, Gy[3]); rect(c, x - 1, y - 6, 3, 1, Bn[4]); },
+  lantern: (c, x, y) => { rect(c, x - 3, y - 3, 6, 8, Gy[1]); rect(c, x - 2, y - 2, 4, 6, '#e89a32'); rect(c, x - 1, y - 1, 2, 3, AMBER); rect(c, x - 4, y + 5, 8, 1, Gy[3]); rect(c, x - 2, y - 5, 4, 2, Gy[3]); ln(c, [[x - 2, y - 6], [x, y - 8], [x + 2, y - 6]], Gy[4], 1); },
+  pouch: (c, x, y) => { ell(c, x, y + 1, 5.5, 5, Bn[3]); ell(c, x - 1, y, 3, 2.6, Bn[4]); rect(c, x - 3, y - 5, 6, 2, Bn[2]); ell(c, x + 4, y + 4, 2, 1.7, Gy[3]); ell(c, x - 5, y + 5, 1.6, 1.4, Gy[4]); },
+  tools: (c, x, y) => { ln(c, [[x - 5, y + 5], [x + 2, y - 2]], Bn[5], 2); rect(c, x, y - 6, 6, 4, Gy[3]); rect(c, x, y - 6, 6, 1, Gy[5]); ln(c, [[x + 5, y + 6], [x - 3, y - 3]], Gy[4], 1.5); },
+  pot: (c, x, y) => { ell(c, x, y + 1, 6, 5, Gy[1]); ell(c, x, y - 1, 6, 3, Gy[3]); ell(c, x, y - 1, 4.4, 1.8, Gy[0]); rect(c, x - 8, y - 1, 2, 2, Gy[2]); rect(c, x + 6, y - 1, 2, 2, Gy[2]); },
+  bow: (c, x, y) => { c.beginPath(); c.arc(x - 3, y, 7, -1.2, 1.2); c.strokeStyle = Bn[5]; c.lineWidth = 2; c.stroke(); ln(c, [[x - 0.5, y - 6.5], [x - 0.5, y + 6.5]], CREAM, 1); ln(c, [[x - 5, y], [x + 6, y]], Bn[6], 1); },
+  trap: (c, x, y) => { c.beginPath(); c.arc(x, y, 5, 0, TAU); c.strokeStyle = Gy[3]; c.lineWidth = 2; c.stroke(); for (let i = -4; i <= 4; i += 2) rect(c, x + i, y - 1, 1, 3, Gy[5]); rect(c, x - 1, y - 1, 2, 2, Bn[1]); },
+  shovel: (c, x, y) => { ln(c, [[x + 6, y - 7], [x - 1, y + 1]], Bn[5], 2); ln(c, [[x + 4, y - 8], [x + 8, y - 5]], Bn[4], 2); poly(c, [[x - 1, y - 1], [x + 2, y + 2], [x - 3, y + 7], [x - 7, y + 4]], Gy[3]); poly(c, [[x - 1, y], [x, y + 2], [x - 4, y + 5], [x - 5, y + 4]], Gy[5]); },
+  rod: (c, x, y) => { ln(c, [[x - 7, y + 7], [x + 6, y - 7]], Bn[5], 1.6); ln(c, [[x - 7, y + 7], [x - 4, y + 4]], Bn[3], 2.4); ln(c, [[x + 6, y - 7], [x + 5, y + 3]], CREAM, 0.8); rect(c, x + 4, y + 3, 2, 2, Rd[1]); ell(c, x - 3, y + 2, 1.8, 1.8, Gy[4]); },
+  stock: (c, x, y) => { poly(c, [[x - 8, y - 1], [x - 7, y - 4], [x - 2, y - 3], [x + 7, y - 2], [x + 7, y + 1], [x + 1, y + 2], [x - 3, y + 5], [x - 8, y + 5]], Bn[3]); poly(c, [[x - 7, y - 3], [x - 2, y - 2], [x + 6, y - 1], [x + 6, y], [x - 6, y - 1]], Bn[5]); rect(c, x + 3, y - 3, 4, 1, Gy[3]); rect(c, x - 1, y + 2, 2, 2, Gy[2]); },
+  xbow: (c, x, y) => { ln(c, [[x - 7, y + 5], [x + 5, y - 4]], Bn[4], 3); ln(c, [[x - 7, y + 5], [x - 4, y + 3]], Bn[3], 4); c.beginPath(); c.arc(x - 1, y + 1, 9, -1.75, 0.2); c.strokeStyle = Bn[6]; c.lineWidth = 1.6; c.stroke(); ln(c, [[x - 3, y - 8], [x - 2, y + 1], [x + 8, y + 3]], CREAM, 0.8); },
+  bolts: (c, x, y) => { for (const o of [-4, 0, 4]) { ln(c, [[x + o - 3, y + 6], [x + o + 3, y - 5]], Bn[5], 1.2); rect(c, Math.round(x + o + 2), y - 7, 2, 2, Gy[5]); rect(c, Math.round(x + o - 4), y + 5, 2, 2, CREAM); } },
+  fish: (c, x, y) => { ell(c, x - 1, y, 6, 3.4, Gy[3]); ell(c, x - 1, y - 1, 5, 2, Gy[5]); poly(c, [[x + 4, y], [x + 8, y - 4], [x + 8, y + 4]], Gy[3]); rect(c, x - 5, y - 1, 1, 1, OUT); },
+  meat: (c, x, y) => { ell(c, x - 1, y, 6, 4.4, '#8a3f34'); ell(c, x - 2, y - 1, 4, 2.4, '#b25a48'); rect(c, x + 4, y - 1, 5, 2, CREAM); rect(c, x + 8, y - 2, 2, 4, CREAM); },
+  rope: (c, x, y) => { for (const q of [5.5, 3.2]) { c.beginPath(); c.arc(x, y, q, 0, TAU); c.strokeStyle = q > 4 ? Cl[3] : Cl[2]; c.lineWidth = 2; c.stroke(); } ln(c, [[x + 4, y + 3], [x + 7, y + 6]], Cl[3], 2); },
+});
+// a small house seen from high up and a little to the south: thatch on both sides of the ridge, a chimney, and the front wall under the eaves
+function cottage(x, y, w, h, seed, k = 1) { // k = 2: wall, door and window big enough for him
+  const q = rng(seed * 31 + 5), hw = w / 2, hh = h / 2; shadow(x + 7, y + hh * 0.5 + 8, hw + 6, hh * 0.62, 0.5);
+  const wh = 15 * k, wb = y + hh - 3 + wh; sprite(x - hw - 8, y - hh - 16, w + 16, h + 25 + wh, c => {
+    rect(c, x - hw + 3, y + hh - 3, w - 6, wh, Bn[3]); for (let i = x - hw + 3; i < x + hw - 3; i += 7) rect(c, i, y + hh - 3, 1, wh, Bn[2]); rect(c, x - hw + 3, wb - 2, w - 6, 2, Bn[1]);
+    const d = x - hw + 14 + q() * (w - 44 - 8 * k), dw = 9 * k, dh = 12.5 * k; rect(c, d - 1, wb - dh - 1, dw + 2, dh + 1, Bn[1]); rect(c, d, wb - dh, dw, dh, Bn[2]); if (k > 1) { for (let i = 1; i < 3; i++) rect(c, d + i * dw / 3, wb - dh, 1, dh, Bn[1]); rect(c, d, wb - dh * 0.72, dw, 1, Bn[0]); rect(c, d, wb - dh * 0.28, dw, 1, Bn[0]); rect(c, d + dw - 4, wb - dh * 0.5, 2, 2, Gy[4]); }
+    const ww = 8 * k, wv = 6 * k, wx = d + (d < x ? dw + 14 * k : -10 * k - ww), wy = y + hh - 1 + 2 * k; rect(c, wx, wy, ww, wv, Bn[1]); rect(c, wx + 1, wy + 1, ww - 2, wv - 2, seed % 2 ? '#e89a32' : Gy[1]); if (k > 1) { rect(c, wx + ww / 2 - 0.5, wy + 1, 1, wv - 2, Bn[1]); rect(c, wx + 1, wy + wv / 2 - 0.5, ww - 2, 1, Bn[1]); if (seed % 2) rect(c, wx + 2, wy + 2, 3, 3, AMBER); }
+    poly(c, [[x - hw, y - hh], [x + hw, y - hh], [x + hw + 2, y - 2], [x - hw - 2, y - 2]], Cl[0]); poly(c, [[x - hw - 3, y - 2], [x + hw + 3, y - 2], [x + hw + 3, y + hh], [x - hw - 3, y + hh]], Cl[1]);
+    for (let i = 0; i < w * h / 26; i++) { const a = x - hw + q() * w, b = y - hh + q() * h, s = b > y - 2; ln(c, [[a, b], [a + (q() - 0.5) * 2, b + 4 + q() * 4]], s ? (q() < 0.5 ? Cl[2] : Cl[0]) : (q() < 0.5 ? Cl[1] : '#2d2a23'), 1); }
+    for (let b = y + 7; b < y + hh - 2; b += 9) ln(c, [[x - hw - 3, b], [x + hw + 3, b]], Cl[0], 1); rect(c, x - hw - 3, y + hh - 2, w + 6, 2, '#2d2a23');
+    ln(c, [[x - hw - 1, y - 2], [x + hw + 1, y - 2]], Bn[1], 3); ln(c, [[x - hw - 1, y - 3], [x + hw + 1, y - 3]], Bn[4], 1);
+    if (seed >= 20) return; const cx = x + hw * 0.45, cy = y - hh * 0.55; rect(c, cx - 1, cy + 2, 10 * k + 1, 10 * k + 1, Gy[1]); rect(c, cx, cy, 10 * k, 10 * k, Gy[2]); rect(c, cx, cy, 10 * k, 2, Gy[4]); rect(c, cx + 2 * k, cy + 3 * k, 6 * k, 5 * k, Gy[0]);
+  }, { dither: 5 });
+}
+// a barn stands end-on: the ridge runs away from us, with big doors in the near wall
+function barn(x, y, w, h) {
+  const q = rng(441), hw = w / 2, hh = h / 2, s = w / 60; shadow(x + 8, y + hh * 0.5 + 8, hw + 6, hh * 0.7, 0.5);
+  sprite(x - hw - 8, y - hh - 14, w + 16, h + 30 + 16 * s, c => {
+    poly(c, [[x - hw + 3, y + hh - 10 * s], [x, y + hh - 22 * s], [x + hw - 3, y + hh - 10 * s], [x + hw - 3, y + hh + 16 * s], [x - hw + 3, y + hh + 16 * s]], Bn[2]); for (let i = x - hw + 7; i < x + hw - 4; i += 5) rect(c, i, y + hh - 14 * s, 1, 30 * s, Bn[1]);
+    const dw = 12 * s, dt = y + hh - 5 * s, db = y + hh + 16 * s; rect(c, x - dw - 1, dt - 1, dw * 2 + 2, db - dt + 1, Bn[1]); for (const o of [-dw, 1]) { rect(c, x + o, dt, dw - 1, db - dt, Bn[3]); ln(c, [[x + o, db - 1], [x + o + dw - 1, dt]], Bn[4], 1.4); ln(c, [[x + o, dt], [x + o + dw - 1, db - 1]], Bn[4], 1.4); } rect(c, x - 3, (dt + db) / 2, 2, 2, Gy[4]); rect(c, x + 2, (dt + db) / 2, 2, 2, Gy[4]);
+    rect(c, x - 4 * s, y + hh - 16 * s, 8 * s, 6 * s, Bn[0]); // the loft door
+    poly(c, [[x - hw - 3, y - hh + 8], [x, y - hh - 6], [x, y + hh - 24 * s], [x - hw - 3, y + hh - 8 * s]], Cl[1]); poly(c, [[x + hw + 3, y - hh + 8], [x, y - hh - 6], [x, y + hh - 24 * s], [x + hw + 3, y + hh - 8 * s]], Cl[0]);
+    for (let i = 0; i < w * h / 24; i++) { const d = q() < 0.5 ? -1 : 1, u = q() * hw, b = y - hh - 4 + u * 0.42 + q() * (h - 20 * s); ln(c, [[x + d * u, b], [x + d * (u + 5), b + 2.4]], d < 0 ? (q() < 0.5 ? Cl[2] : Cl[0]) : (q() < 0.5 ? Cl[1] : '#2d2a23'), 1); }
+    ln(c, [[x, y - hh - 6], [x, y + hh - 24 * s]], Bn[1], 3); ln(c, [[x - 1, y - hh - 6], [x - 1, y + hh - 24 * s - 1]], Bn[4], 1); ln(c, [[x - hw - 3, y + hh - 8 * s], [x, y + hh - 24 * s], [x + hw + 3, y + hh - 8 * s]], Bn[4], 2);
+  }, { dither: 5 });
+}
+function well(x, y) { shadow(x + 3, y + 5, 14, 8, 0.55); sprite(x - 16, y - 28, 32, 42, c => { ell(c, x, y + 3, 11, 9, Gy[1]); ell(c, x, y, 11, 8, Gy[3]); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; ell(c, x + Math.cos(a) * 9, y + Math.sin(a) * 6.4, 2.4, 1.8, Gy[i % 2 ? 4 : 3]); } ell(c, x, y, 7, 4.6, '#0d1114'); rect(c, x - 11, y - 20, 2, 21, Bn[3]); rect(c, x + 9, y - 20, 2, 21, Bn[3]); poly(c, [[x - 14, y - 16], [x - 11, y - 25], [x + 11, y - 25], [x + 14, y - 16]], Cl[1]); rect(c, x - 11, y - 25, 22, 1, Bn[4]); rect(c, x - 1, y - 16, 1, 13, Cl[3]); rect(c, x - 3, y - 4, 5, 4, Bn[4]); }); }
+function haystack(x, y) { const q = rng(x * 3 + 8); shadow(x + 3, y + 4, 17, 9, 0.55); sprite(x - 20, y - 22, 40, 36, c => { blob(c, x, y - 2, 15, 12, q, '#5d5233', 0.1, 10); blob(c, x - 2, y - 6, 11, 9, q, '#75683f', 0.12, 9); for (let i = 0; i < 46; i++) { const a = q() * TAU, d = Math.sqrt(q()) * 13, X = x + Math.cos(a) * d, Y = y - 3 + Math.sin(a) * d * 0.8; ln(c, [[X, Y], [X + (q() - 0.5) * 4, Y + 3]], q() < 0.5 ? '#8d7d4c' : '#4d442c', 1); } }, { dither: 6 }); }
+function woodpile(x, y) { shadow(x + 2, y + 5, 21, 7, 0.55); sprite(x - 24, y - 18, 48, 30, c => { rect(c, x - 19, y - 10, 38, 7, Bn[2]); for (let i = 0; i < 9; i++) rect(c, x - 19 + i * 4.2, y - 10, 1, 7, Bn[1]); for (let j = 0; j < 2; j++) for (let i = 0; i < 7; i++) { const X = x - 16 + i * 5.3 + (j % 2) * 2, Y = y + 4 - j * 5; ell(c, X, Y, 3, 3, Bn[2]); ell(c, X, Y, 2.1, 2.1, Bn[5]); ell(c, X, Y, 0.8, 0.8, Bn[3]); } }); }
+// what a fire leaves: a black floor, wall stumps, fallen beams, the chimney still standing
+function burntHouse(x, y, w, h) {
+  const q = rng(77), hw = w / 2, hh = h / 2; shadow(x + 4, y + 6, hw + 8, hh + 4, 0.5);
+  sprite(x - hw - 10, y - hh - 22, w + 20, h + 44, c => {
+    rect(c, x - hw, y - hh, w, h, '#1b1917'); for (let i = 0; i < 26; i++) ell(c, x - hw + q() * w, y - hh + q() * h, 3 + q() * 7, 2 + q() * 4, q() < 0.5 ? Gy[1] : '#262321');
+    for (const [a, b, l, t] of [[-hw, -hh, w * 0.42, 1], [hw * 0.3, -hh, w * 0.33, 1], [-hw, hh - 5, w * 0.3, 1], [hw * 0.1, hh - 5, w * 0.4, 1], [-hw, -hh, h * 0.5, 0], [hw - 5, -hh * 0.2, h * 0.55, 0]]) { rect(c, x + a, y + b - (t ? 12 : 0), t ? l : 6, t ? 17 : l, Bn[0]); rect(c, x + a, y + b - (t ? 12 : 0), t ? l : 2, t ? 2 : l, Bn[2]); }
+    for (const [a, b, e, f] of [[-hw + 6, -hh + 8, hw * 0.5, hh - 10], [-hw * 0.2, hh - 8, hw - 8, -hh * 0.5], [-hw * 0.6, hh * 0.3, hw * 0.1, -hh + 6]]) { ln(c, [[x + a, y + b], [x + e, y + f]], '#0f0d0c', 4); ln(c, [[x + a, y + b - 1], [x + e, y + f - 1]], Bn[1], 1); }
+    const cx = x + hw * 0.45, cy = y - hh * 0.55; rect(c, cx - 2, cy - 8, 14, 22, Gy[1]); rect(c, cx - 2, cy - 8, 14, 3, Gy[3]); rect(c, cx + 1, cy - 5, 8, 6, Gy[0]); for (let i = 0; i < 7; i++) rect(c, x - hw + 6 + q() * (w - 12), y - hh + 6 + q() * (h - 12), 1, 1, '#c8641e');
+  }, { dither: 4 });
+}
+// ---------- the tall forest: a slice of trunk (stacked into a leaning trunk) and a crown seen from just above it ----------
+function trunkRing(r, i) { return bake(30, 30, 15, 15, (x, y) => sprite(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 2, c => { ell(c, x, y, r, r * 0.92, Bn[0]); ell(c, x - 1, y - 1, r * 0.8, r * 0.76, Bn[1]); ell(c, x - r * 0.35, y - r * 0.2, r * 0.36, r * 0.55, Bn[2]); rect(c, x + (i % 3) - 1, y - 2, 1, 4, Bn[0]); }, { outline: false, dither: 6 })); }
+function tallCrown(r, seed) {
+  const s = Math.ceil(r * 2.5), h = s >> 1, p = bake(s, s, h, h, (x, y) => { const q = rng(seed * 17);
+    sprite(0, 0, s, s, c => { const tips = [], n = 8; // boughs reach out from the top, with leaves at their ends and gaps to look through between them
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + (q() - 0.5) * 0.5, l = r * (0.72 + q() * 0.3); ln(c, [[x, y], [x + Math.cos(a + 0.1) * l * 0.5, y + Math.sin(a + 0.1) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]], Bn[2], 3); for (const [k, w] of [[0.38, 0.2], [0.68, 0.24], [0.98, 0.2]]) tips.push([x + Math.cos(a + (q() - 0.5) * 0.3) * l * k, y + Math.sin(a + (q() - 0.5) * 0.3) * l * k, r * w * (0.85 + q() * 0.3), k]); }
+      tips.push([x, y, r * 0.22, 0]); tips.sort((a, b) => b[3] - a[3]);
+      for (const [X, Y, R, k] of tips) { ell(c, X + 2, Y + 3, R * 0.95, R * 0.9, G[0]); const lit = (x - X + y - Y) / r > 0.1 ? 1 : 0, b = 2 + lit + (k < 0.5 ? 1 : 0); for (let i = 0; i < 4; i++) { const a = q() * TAU, d = R * 0.5; rosette(c, X + Math.cos(a) * d, Y + Math.sin(a) * d, R * 0.62, q, [G[b - 1], G[b], G[Math.min(6, b + 1)]]); } }
+    }, { dither: 10 }); });
+  const c = p.cv.getContext('2d'); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(11,18,21,.6)'; c.fillRect(0, 0, s, s); p.r = r; return p;
+}
+function looseTwig(x, y, k, broke) {
+  const q = rng(k * 7 + 3), a = q() * TAU, l = 8 + q() * 4, u = [Math.cos(a), Math.sin(a) * 0.8], v = [-u[1], u[0]], col = Bn[3 + k % 3]; shadow(x + 1, y + 2, 9, 4, 0.75);
+  sprite(x - 15, y - 13, 30, 26, c => { const o = broke ? 3 : 0, b = broke ? 0.5 : 0; ln(c, [[x - u[0] * l, y - u[1] * l], [x - u[0] * o + v[0] * o * b, y - u[1] * o + v[1] * o * b]], col, 1.8); ln(c, [[x + u[0] * o - v[0] * o, y + u[1] * o - v[1] * o], [x + u[0] * l - v[0] * o * 2, y + u[1] * l - v[1] * o * 2]], col, 1.6); ln(c, [[x - u[0] * l * 0.5, y - u[1] * l * 0.5], [x - u[0] * l * 0.2 + v[0] * 5, y - u[1] * l * 0.2 + v[1] * 5]], col, 1.2); if (!broke) ln(c, [[x + u[0] * l * 0.4, y + u[1] * l * 0.4], [x + u[0] * l * 0.8 - v[0] * 4, y + u[1] * l * 0.8 - v[1] * 4]], col, 1.1); }, { dither: 4 });
+}
+// ---------- along the side paths ----------
+function signpost(x, y) { shadow(x + 3, y + 2, 8, 4, 0.6); sprite(x - 16, y - 32, 34, 38, c => { rect(c, x - 2, y - 28, 4, 30, Bn[2]); rect(c, x - 2, y - 28, 1, 30, Bn[4]); poly(c, [[x - 10, y - 27], [x + 9, y - 27], [x + 14, y - 23], [x + 9, y - 19], [x - 10, y - 19]], Bn[3]); rect(c, x - 9, y - 26, 17, 1, Bn[5]); rect(c, x - 6, y - 23, 12, 1, Bn[1]); }); }
+function grave(x, y, i) { shadow(x + 2, y + 8, 12, 9, 0.6); sprite(x - 14, y - 22, 28, 44, c => { ell(c, x, y + 9, 9, 10, Dt[0]); ell(c, x - 1, y + 7, 7, 8, Dt[1]); const t = (i % 3 - 1) * 1.6; ln(c, [[x, y + 2], [x + t, y - 18]], Bn[3], 3); ln(c, [[x - 7 + t, y - 12 + t * 0.6], [x + 7 + t, y - 12 - t * 0.6]], Bn[4], 2.6); }); }
+// a black opening in a bank of rock; out = 1 is the same opening from below, with daylight in it
+function caveMouth(x, y, out) {
+  if (!out) { shadow(x + 4, y + 14, 58, 20, 0.5); for (const [a, b, k, q] of [[-26, -18, 26, 1], [24, -20, 28, 2], [0, -30, 26, 3], [-42, 2, 19, 4], [42, 0, 20, 5]]) rock(x + a, y + b, k, 640 + q, true); }
+  if (!out) { sprite(x - 27, y - 6, 54, 30, c => { ell(c, x, y + 8, 23, 12, Gy[0]); rect(c, x - 23, y + 8, 46, 11, Gy[0]); ell(c, x, y + 11, 18, 8, '#07080a'); rect(c, x - 18, y + 11, 36, 8, '#07080a'); rect(c, x - 21, y + 4, 4, 15, Bn[3]); rect(c, x + 17, y + 4, 4, 15, Bn[2]); rect(c, x - 24, y, 48, 5, Bn[4]); rect(c, x - 24, y + 4, 48, 1, Bn[1]); }, { dither: 4 }); return; } // only high enough to crawl under
+  sprite(x - 26, y - 24, 52, 46, c => { ell(c, x, y - 2, 21, 20, Gy[0]); rect(c, x - 21, y - 2, 42, 19, Gy[0]); ell(c, x, y, 17, 17, out ? '#8f9c8c' : '#07080a'); rect(c, x - 17, y, 34, 17, out ? '#8f9c8c' : '#07080a'); if (out) { ell(c, x, y + 3, 11, 12, '#b4bfab'); rect(c, x - 11, y + 4, 22, 13, '#b4bfab'); } rect(c, x - 20, y - 6, 4, 23, Bn[3]); rect(c, x + 16, y - 6, 4, 23, Bn[2]); rect(c, x - 22, y - 10, 44, 5, Bn[4]); rect(c, x - 22, y - 6, 44, 1, Bn[1]); }, { dither: 4 });
+}
+// where the pack crawls in: boulders leaning on each other over a low black hollow
+function lair(x, y) {
+  shadow(x + 4, y + 14, 60, 20, 0.5); for (const [a, b, k, q] of [[-28, -14, 25, 21], [25, -16, 27, 22], [-2, -28, 29, 23], [-46, 3, 16, 24], [46, 2, 17, 25]]) rock(x + a, y + b, k, 640 + q, true);
+  sprite(x - 28, y - 18, 56, 40, c => { ell(c, x, y + 1, 21, 13, Gy[0]); ell(c, x + 1, y + 3, 18, 11, '#07080a'); for (let i = 0; i < 7; i++) ln(c, [[x - 16 + i * 5.5, y - 9], [x - 18 + i * 6 + (i % 3) * 2, y - 1 + (i * 5) % 6]], Bn[i % 2 ? 2 : 3], 1.4); }, { dither: 4 });
+}
+function itemArt(kind) { return bake(16, 16, 8, 8, (x, y) => sprite(0, 0, 16, 16, c => ITEM[kind](c, x, y), { dither: 0, pal: kind === 'vine' || kind === 'ghillie' ? VPAL : null })); }
+
+// ---------- camera: ground plane squashed a little, height squashed a lot ----------
+const CAM_Y = 0.88, CAM_Z = 0.5;
+
+// stepped, dithered pool of light (added into the light layer)
+function lightArt(r, rgb) {
+  const n = r * 2, cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'), im = c.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const d = Math.hypot(x - r, (y - r) * 1.12) / r; if (d >= 1) continue;
+    const v = Math.max(0, Math.floor(Math.pow(1 - d, 1.4) * 9 + bay(x, y) * 0.8 + 0.4) / 9), i = (y * n + x) * 4;
+    im.data[i] = rgb[0] * v; im.data[i + 1] = rgb[1] * v; im.data[i + 2] = rgb[2] * v; im.data[i + 3] = 255;
+  }
+  c.putImageData(im, 0, 0); return { cv, ox: r, oy: r };
+}
+
+// turned earth where something is buried. k: 0 untouched, 1 and 2 being dug, 3 an open hole with the spoil beside it
+function digSpot(x, y, k) {
+  const q = rng(77);
+  sprite(x - 32, y - 24, 64, 48, c => {
+    if (k < 3) { ell(c, x, y, 17 - k * 2, 9 - k, Bn[1]); ell(c, x - 1, y - 1, 14 - k * 2, 7 - k, Bn[2]); for (let i = 0; i < 16; i++) { const a = q() * TAU, d = q() * 13; rect(c, Math.round(x + Math.cos(a) * d), Math.round(y - 1 + Math.sin(a) * d * 0.5), 2, 1, q() < 0.5 ? Bn[3] : Bn[0]); } ln(c, [[x - 8, y - 2], [x + 7, y - 3]], Bn[0], 1); ln(c, [[x - 5, y + 2], [x + 9, y + 1]], Bn[0], 1); }
+    if (k > 0) { const w = [0, 7, 10, 12][k], h = [0, 4, 5, 6][k]; ell(c, x - 2, y, w + 2, h + 1.5, Bn[0]); ell(c, x - 2, y + 0.5, w, h, '#0d0c0a'); ell(c, x + 15, y + 3, 5 + k * 2.2, 2.5 + k * 1.2, Bn[2]); ell(c, x + 14, y + 2, 3 + k * 1.8, 1.6 + k * 0.9, Bn[3]); for (let i = 0; i < 4 + k * 4; i++) { const a = q() * TAU, d = 14 + q() * 10; rect(c, Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.5), 2, 1, q() < 0.5 ? Bn[2] : Bn[3]); } }
+    if (k === 3) rect(c, x - 5, y, 5, 3, Gy[2]);
+  }, { outline: false });
+}
+
+// game: a deer and a rabbit, seen from the same height as everything else. f: 0 standing, 1 grazing (rabbit: upright), 2 and 3 running (rabbit 3: a hop), 4 dead. s: which way it faces
+function deerArt(x, y, f, s) {
+  const C = ['#463425', '#8d6c46', '#ab895c', '#cfbb96', '#e8dec4'];
+  if (f === 4) { shadow(x, y + 1, 15, 5, 0.4); sprite(x - 32, y - 46, 64, 56, c => { ell(c, x, y - 3, 13, 5, C[1]); ell(c, x - s, y - 4, 10, 3, C[2]); ln(c, [[x - s * 8, y - 1], [x - s * 15, y + 3]], C[0], 2); ln(c, [[x + s * 6, y - 1], [x + s * 12, y + 4]], C[0], 2); ell(c, x + s * 15, y - 3, 4, 2.6, C[1]); ln(c, [[x + s * 17, y - 5], [x + s * 21, y - 8], [x + s * 20, y - 11]], C[4], 1); rect(c, x - s * 13 - 1, y - 6, 2, 2, C[4]); }, { outline: false }); return; }
+  shadow(x, y + 1, 12, 4, 0.42);
+  sprite(x - 32, y - 46, 64, 56, c => {
+    const run = f > 1, L = run ? (f === 2 ? [[-9, -7], [-6, -5], [7, 6], [10, 8]] : [[-5, 3], [-3, 2], [4, -3], [6, -2]]) : [[-8, 0], [-5, 0], [5, 0], [8, 0]], by = y - (run && f === 2 ? 15 : 13);
+    L.forEach(([o, k], i) => ln(c, [[x + s * o, by + 3], [x + s * (o + k * 0.5), by + 8], [x + s * (o + k), y - (run && f === 2 ? 3 : 0)]], i % 2 ? C[1] : C[0], 1.6));
+    ell(c, x, by, 10.5, 5, C[1]); ell(c, x + s, by - 1.4, 8.5, 3, C[2]); ell(c, x, by + 2.6, 7, 1.8, C[3]); rect(c, Math.round(x - s * 11) - 1, by - 4, 2, 3, C[4]);
+    const hx = x + s * (f === 1 ? 15 : run ? 15 : 12), hy = f === 1 ? y - 5 : run ? by - 8 : by - 12;
+    poly(c, [[x + s * 6, by - 4], [x + s * 10, by + 1], [hx + s, hy + 2], [hx - s * 3, hy]], C[1]); ell(c, hx + s, hy, 3.6, 2.5, C[2]); rect(c, Math.round(hx + s * 4) - 1, hy, 2, 2, C[0]); ln(c, [[hx - s * 2, hy - 2], [hx - s * 4, hy - 4]], C[1], 1.5);
+    ln(c, [[hx, hy - 2], [hx - s, hy - 7], [hx - s * 3, hy - 10]], C[4], 1); ln(c, [[hx - s, hy - 6], [hx + s * 2, hy - 9]], C[4], 1); ln(c, [[hx - s * 2, hy - 8], [hx - s * 5, hy - 8]], C[4], 1);
+  }, { outline: false });
+}
+function rabbitArt(x, y, f, s) {
+  const C = ['#5b5347', '#877d6c', '#a89e8a', '#e4decb'];
+  shadow(x, y + 1, f === 4 ? 6 : 4.5, 2, 0.4);
+  sprite(x - 14, y - 21, 28, 28, c => {
+    if (f === 4) { ell(c, x, y - 2, 6, 2.4, C[1]); ell(c, x + s * 5, y - 2, 2.4, 1.8, C[1]); ln(c, [[x + s * 6, y - 3], [x + s * 9, y - 2]], C[0], 1.4); rect(c, Math.round(x - s * 6), y - 3, 2, 2, C[3]); return; }
+    if (f === 1) { ell(c, x, y - 4, 3.4, 4.2, C[1]); ell(c, x + s * 0.5, y - 4, 2, 2.6, C[2]); ell(c, x + s, y - 9.5, 2.5, 2.3, C[1]); ln(c, [[x + s * 0.5, y - 11], [x, y - 16]], C[1], 1.6); ln(c, [[x + s * 2, y - 11], [x + s * 2.5, y - 16]], C[0], 1.4); rect(c, Math.round(x + s * 2), y - 10, 1, 1, '#14110e'); rect(c, Math.round(x - s * 3) - 1, y - 2, 2, 2, C[3]); return; }
+    const long = f >= 2; ell(c, x, y - 3.5, long ? 6 : 4.8, long ? 2.8 : 3.4, C[1]); ell(c, x, y - 4.2, long ? 4.4 : 3.4, 1.8, C[2]); ell(c, x + s * (long ? 6 : 4.5), y - 6, 2.5, 2.2, C[1]);
+    ln(c, [[x + s * (long ? 5 : 4), y - 7.5], [x + s * (long ? 1.5 : 3), y - (long ? 10 : 12)]], C[1], 1.6); ln(c, [[x + s * (long ? 6 : 5), y - 7.5], [x + s * (long ? 3 : 4.5), y - (long ? 11 : 12.5)]], C[0], 1.3);
+    rect(c, Math.round(x + s * (long ? 7 : 5.5)), y - 7, 1, 1, '#14110e'); rect(c, Math.round(x - s * (long ? 6.5 : 5)) - 1, y - 5, 2, 2, C[3]); if (long) { ln(c, [[x - s * 3, y - 2], [x - s * 7, y]], C[0], 1.4); ln(c, [[x + s * 3, y - 2], [x + s * 6, y]], C[0], 1.2); }
+  }, { outline: false });
+}
