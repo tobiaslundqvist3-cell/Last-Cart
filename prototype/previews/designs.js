@@ -1,0 +1,24 @@
+// Preview designs only: not part of the game yet. Loaded after rig.js.
+// ---------- the horse: dark brown, faint dapples, a pale mane and tail ----------
+const HORSE = ramp32('#1c140f', '#2e2018', '#442f21', '#5a412d', '#6a4e37'), DAPPLE = ramp32('#3a2a1e', '#54402e', '#6b5440'), HMANE = ramp32('#5f5746', '#8a8068', '#b1a686', '#d2c8a8'), HMUZ = ramp32('#0f0b09', '#1c1411', '#2b1f19', '#3a2a21'), HOOF = ramp32('#0c0a09', '#1a1614', '#2a2420');
+function drawHorse(R, p) {
+  p = { stride: 0, walk: 0, ...p }; R.begin(); const co = Math.cos(p.th), si = Math.sin(p.th), zb = 44 + Math.abs(Math.sin(p.walk)) * p.stride * 0.8, K = 1.28, L = (a, b, ra, rb, ...q) => R.limb(a, b, ra * K, rb * K, ...q), W = (f, s, z) => R.at((f * co - s * si) * K, (f * si + s * co) * K, z * K), nod = Math.sin(p.walk * 2) * p.stride * 1.6;
+  for (const [f0, s, ph] of [[19, 5.6, 0], [-22, -5.8, 0.5], [19, -5.6, Math.PI], [-22, 5.8, Math.PI + 0.5]]) { const a = p.walk + ph, fore = f0 > 0, sw = Math.sin(a) * p.stride * 10, lift = Math.max(0, Math.cos(a)) * p.stride * 7;
+    const hip = W(f0, s, zb - 3), knee = W(f0 + sw * 0.45 + (fore ? lift * 0.9 : -4 - lift * 0.2), s, 23 + lift * 0.9), fet = W(f0 + sw + (fore ? -lift * 0.3 : lift * 0.5), s, 5 + lift), hoof = W(f0 + sw + (fore ? -lift * 0.3 : lift * 0.5) + 1.6, s, 1.6 + lift * 0.9);
+    L(hip, knee, fore ? 5 : 6.2, 3.2, HORSE, 3); L(knee, fet, 2.9, 2.4, HORSE, 3); L(fet, hoof, 2.9, 3.3, HOOF, 3); }
+  L(W(-23, 0, zb + 1.5), W(-13, 0, zb + 1), 11.8, 12.2, HORSE.subarray(1), 4); L(W(-13, 0, zb + 1), W(9, 0, zb), 12.2, 11.6, HORSE.subarray(1), 4); L(W(9, 0, zb), W(21, 0, zb + 2), 11.6, 10.6, HORSE.subarray(1), 4);
+  for (let i = 0; i < 26; i++) { const f = -29 + (i * 0.618 % 1) * 44, a = -0.5 + ((i * 0.37 + 0.2) % 1) * 4.14, r = 10.9 - Math.max(0, f - 8) * 0.05, q = 1.5 + (i % 3) * 0.35; L(W(f, Math.cos(a) * r, zb + 1 + Math.sin(a) * r), W(f + 1, Math.cos(a) * r, zb + 1 + Math.sin(a) * r), q, q, DAPPLE, 4); } // faint dapples over the back and quarters
+  const nk = t => [21 + 15 * t, 0, zb + 5 + (21 + nod) * t], n0 = W(...nk(0)), n1 = W(...nk(1)); L(n0, n1, 9.5, 6.2, HORSE.subarray(1), 5);
+  // head: broad brow, long face narrowing to a soft dark muzzle; cheek, a pale blaze, nostrils, a dark eye with a light in it, ears that turn
+  const hz = zb + 26 + nod, H = (f, s, z) => W(36 + f, s, hz + z * 1 + f * -0.0), hdz = f => -f * 0.72 + nod * 0.4 * f / 14;
+  L(H(-2, 0, 1), H(3, 0, -1.5), 6.4, 5.8, HORSE.subarray(1), 6); L(H(3, 0, hdz(3) + 0.5), H(11, 0, hdz(11)), 5.4, 3.9, HORSE.subarray(1), 6); L(H(11, 0, hdz(11)), H(14.5, 0, hdz(14.5) - 0.3), 3.9, 3.5, HMUZ, 6); L(H(13, 0, hdz(13) - 2.6), H(14.2, 0, hdz(14.2) - 2.8), 2.5, 2.2, HMUZ, 6);
+  for (const s of [-1, 1]) { L(H(0.5, s * 3.4, -3.4), H(3, s * 3.2, -4.6), 3.6, 2.8, HORSE.subarray(1), 6); // the cheek
+    const ear = p.ear || 0; L(H(-2.6, s * 3, 5), H(-3.6 - ear * 2, s * (4.6 + ear), 11.5), 1.9, 0.5, HORSE.subarray(1), 6); L(H(-2.4, s * 3.2, 6), H(-3 - ear * 2, s * (4.4 + ear), 10), 0.9, 0.3, HMUZ, 6);
+    const e = H(3.2, s * 5.1, -0.2); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) R.dot(e[0] + i, e[1] + j, e[2] + 4, INK, 6); R.dot(e[0] + (co > 0 ? 1 : 0), e[1], e[2] + 5, HMANE[3], 6); R.dot(e[0], e[1] - 1, e[2] + 4, HORSE[0], 6); R.dot(e[0] + 1, e[1] - 1, e[2] + 4, HORSE[0], 6);
+    const n = H(14.6, s * 2.3, hdz(14.6) + 1); R.dot(n[0], n[1], n[2] + 5, INK, 6); R.dot(n[0], n[1] + 1, n[2] + 5, INK, 6); }
+  for (let i = 0; i < 7; i++) { const f = 1.5 + i * 1.7, w = i < 2 ? 1.9 : i < 5 ? 1.3 : 0.9; L(H(f, 0, hdz(f) + (i < 1 ? 4.6 : 4.2 - i * 0.22)), H(f + 1, 0, hdz(f + 1) + 4.2 - (i + 1) * 0.22), w, w, HMANE.subarray(1), 7); } // the blaze down the face
+  for (let i = 0; i <= 8; i++) { const t = i / 8, c = nk(t), top = W(c[0] - 4.5 + t * 1.5, 0.5, c[2] + 6.5 - t * 1.5); L(top, W(c[0] - 5 + t, 6.8, c[2] + 0.5 + Math.sin(p.walk * 2 + i) * p.stride), 2.4, 1, HMANE, 7); L(top, top, 2.3, 2.3, HMANE.subarray(1), 7); } L(W(34.5, 0, hz + 6.5), W(38.5, 1.8, hz + 3.5), 2.2, 0.9, HMANE.subarray(1), 7); L(W(34.5, -1, hz + 6.3), W(37.5, -2.6, hz + 3), 1.6, 0.6, HMANE, 7);
+  const sway = Math.sin(p.walk) * p.stride * 4; L(W(-32, 0, zb + 7), W(-37, sway * 0.4, zb - 5), 2.4, 3.2, HMANE, 7); L(W(-37, sway * 0.4, zb - 5), W(-39, sway, zb - 27), 3.2, 1.2, HMANE, 7);
+  if (p.harness) { L(W(20, 0, zb - 6), W(25, 0, zb + 13), 11.4, 9, LEATH, 8); L(W(21.5, 0, zb - 5), W(26, 0, zb + 12), 10.8, 8.4, HORSE.subarray(1), 8); for (const s of [-1, 1]) { L(W(22, s * 11.4, zb + 2), W(-34, s * 12, zb - 22), 1, 1, LEATH, 9); L(W(22, s * 11.4, zb + 2), W(22, s * 11.4, zb + 2), 1.8, 1.8, IRON, 9); } L(W(3, 0, zb), W(5, 0, zb), 12.4, 12.4, LEATH, 8); }
+  R.finish((x, y, b) => { const X = x - 3, Y = (y - 2) / CAM_Y, u = X * co + Y * si, v = -X * si + Y * co; return (u / 47) ** 2 + (v / 17) ** 2 < 0.85 + b * 0.3; }); return R.show();
+}
