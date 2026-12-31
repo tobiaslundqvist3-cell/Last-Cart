@@ -1,0 +1,62 @@
+name: Android app
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Check the game scripts
+        run: for f in game/*.js; do node --check "$f"; done
+
+      - name: Copy the game into the app
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Build the app
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/TheLastCart.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TheLastCart-apk
+          path: TheLastCart.apk
+
+      - name: Put the app on the Releases page
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-$BUILD_NUMBER" TheLastCart.apk \
+            --title "The Last Cart, build $BUILD_NUMBER" \
+            --notes "Android test build 0.1.$BUILD_NUMBER. Download TheLastCart.apk on your phone and open it to install." \
+            --target "$GITHUB_SHA" --latest
