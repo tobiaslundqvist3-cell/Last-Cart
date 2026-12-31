@@ -183,6 +183,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   .grid{grid-template-columns:repeat(auto-fill,minmax(min(236px,100%),1fr));gap:5px}.recipe{min-height:68px;padding:6px 9px;gap:8px}.recipe>canvas{width:38px;height:38px}.mid h4{font-size:19px}.mid p{font-size:15px}.cost{font-size:16px}
   .make{min-height:38px;font-size:18px}.two .make{min-height:32px}.two .make+.make{min-height:26px;font-size:15px}#body h3{margin:8px 0 5px;font-size:19px}#body.items{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}#body.items section{min-height:0;padding:8px 10px}
   .tiles{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}.tile{min-height:60px;font-size:14px}.tile canvas{width:28px;height:28px}#bar{min-height:48px;padding:4px 14px 6px}#bar .what,#bar .note{font-size:17px}.cartbox canvas{width:180px;height:139px}}
+#menu #close{order:-1;margin-right:10px;min-width:96px;padding:0 16px 0 10px;font-size:21px;background:linear-gradient(#c8543c,#9a3a28);box-shadow:inset 0 2px 0 rgba(255,214,190,.4),inset 0 -3px 0 rgba(50,14,8,.45);color:#fff3e2;letter-spacing:.5px}#menu #close b{font-size:1.5em;line-height:.6;font-weight:400;margin-right:4px;vertical-align:-2px}#menu #close:active{background:linear-gradient(#a8452f,#853222)}
+#stage.inmenu>.btn,#stage.inmenu>#float,#stage.inmenu>#slots,#stage.inmenu>#hint,#stage.inmenu>#tut,#stage.inmenu>#stick,#stage.inmenu>#hud{visibility:hidden!important}
+#menu:not([hidden])~.btn,#stage:has(#menu:not([hidden]))>:is(.btn,#float,#slots,#hint,#tut,#stick,#hud){visibility:hidden!important}
+.btn{border:0;border-radius:0;box-shadow:none;background:var(--plate) center/100% 100% no-repeat}.btn:active,.btn.on{background:var(--plateOn) center/100% 100% no-repeat}.btn::before{border-radius:0}.btn canvas{opacity:.95}
+.cap{font-size:14px;letter-spacing:.4px;color:color-mix(in srgb,var(--c) 55%,#e4d9bd);text-shadow:1px 1px 0 #14100b,-1px 0 0 #14100b,0 -1px 0 #14100b}
+#cartb.on{right:92px;bottom:31px}
+#float button{border-radius:0;border:0;padding:6px 11px 5px;background:linear-gradient(rgba(34,29,22,.82),rgba(24,21,16,.82));box-shadow:inset 0 0 0 1.5px rgba(185,141,98,.7),inset 0 0 0 3px rgba(12,11,8,.4);color:#dcc9a2;letter-spacing:.4px;clip-path:polygon(4px 0,calc(100% - 4px) 0,100% 4px,100% calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,0 calc(100% - 4px),0 4px)}#float button::before{display:none}#float button:active{background:rgba(185,141,98,.4)}
+#slots button{border-color:rgba(200,186,150,.3);background:rgba(28,24,18,.45)}#slots button.on{border-color:rgba(201,170,108,.9);background:rgba(201,170,108,.2);box-shadow:inset 0 2px 0 rgba(201,170,108,.8)}
 #tut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:grid;justify-items:center;gap:2px;top:38%;min-width:220px;max-width:min(360px,70vw);padding:10px 22px 9px;text-align:center;background:linear-gradient(rgba(30,31,25,.93),rgba(20,21,18,.93));border-top:2px solid #c79a5c;border-bottom:1px solid #6a5a3c;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
 #tut[hidden]{display:none}#tut canvas{width:34px;height:34px;image-rendering:pixelated}#tut h2{margin:4px 0 2px;font-size:26px;line-height:1.05;font-weight:400;color:#f3e6c4;letter-spacing:.5px}#tut p{margin:2px 0 4px;font-size:19px;line-height:1.2;color:#d8d0ba}#tut small{font-size:14px;color:#9a927c;letter-spacing:1px;text-transform:uppercase}
 </style>
@@ -203,7 +211,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   <button class="btn" id="crouch" hidden></button>
   <div id="slots" hidden></div>
   <button class="btn" id="lamp" hidden></button><button class="btn" id="toss" hidden></button>
-  <div id="menu" hidden role="dialog" aria-label="Menu"><header><nav id="tabs"></nav><button id="rest">Rest and save</button><button id="quit">Main menu</button><button id="close">Close</button></header><div id="body"></div><div id="bar"></div></div>
+  <div id="menu" hidden role="dialog" aria-label="Menu"><header><nav id="tabs"></nav><button id="rest">Rest and save</button><button id="quit">Main menu</button><button id="close" aria-label="Back to the game"><b>&#x2039;</b> Back</button></header><div id="body"></div><div id="bar"></div></div>
   <div id="over"><div id="card"><div id="cl"><h1>The Last Cart</h1><p id="msg">Take what you can carry, go after your cart, and find a way through the dark forest.</p><button id="go" disabled>Growing the forest…</button><button id="alt" hidden></button></div><div id="cr" hidden><h3>Test areas</h3><div id="lvls"></div><button id="sandb" hidden>Sand test area</button></div></div>
 </div>
 <script src="art.js"></script>
