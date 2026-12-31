@@ -96,6 +96,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
 .recipe{display:flex;align-items:center;gap:10px;background:#2a2f28;border-radius:4px;padding:8px 10px;min-height:86px}
 .recipe>canvas{width:40px;height:40px;image-rendering:pixelated;flex:none}
 .recipe.own{opacity:.62}
+#body.kit{display:flex;gap:14px;align-items:flex-start}
+.kitpic{flex:none;height:min(58vh,300px);aspect-ratio:60/84;image-rendering:pixelated;background:#262b25;border-radius:4px}
+.kitinfo{flex:1;min-width:0}
+.kitinfo h2{margin:0 0 2px;font-size:27px;font-weight:400;color:#d3b581}
+.kitinfo>p{margin:0 0 8px;font-size:18px;line-height:1.18;color:#c4bca6}
+.kitrows{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px}
+.kitrows .recipe{min-height:0;padding:7px 9px;align-items:flex-start}
+.kitrows .perk{background:#2f2a22}
+.kitrows .perk h4{color:#d3b581}
 .done{color:#9fc48a}
 .mid{flex:1;min-width:0}
 .mid h4{margin:0;font-size:21px;line-height:1.05;font-weight:400}
@@ -132,6 +141,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
 #sandb,#lvlb{display:block;margin:4px auto 0;border:0;background:none;color:#a9a391;font-family:inherit;font-size:18px;padding:8px 16px;min-height:44px;text-decoration:underline;text-underline-offset:4px}#sandb[hidden],#lvlb[hidden]{display:none}
 #go:focus-visible,#alt:focus-visible{outline:3px solid #e0a66a;outline-offset:3px}
 #go:disabled{background:#4d483f;color:#b5ad9b}
+#cr[hidden]{display:none}#cr h3{margin:14px 0 6px;font-size:15px;font-weight:400;letter-spacing:2px;text-transform:uppercase;color:#9a927c}
+#over{overflow:auto}
+@media (orientation:landscape){#card{max-width:min(880px,94vw);display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center}#card h1{font-size:clamp(30px,9vh,54px);margin-bottom:6px}#card p{margin-bottom:12px;font-size:clamp(15px,4.6vh,20px)}#go{font-size:21px;padding:11px 22px}#alt{font-size:18px;min-height:40px;padding:6px 14px;margin-top:6px}#cr{border-left:1px solid #4f4a3a;padding-left:26px}#cr h3{margin-top:0}#lvls{display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:none;margin:0}#lvls button{min-height:clamp(30px,9vh,40px);padding:4px 8px}#sandb{min-height:36px;padding:4px 16px}}
+#tut.note{top:50%;max-width:min(430px,86vw);padding:16px 24px 12px;background:#d9cfae;color:#2a251b;border:0;clip-path:polygon(0 3px,6% 0,40% 2px,100% 0,99% 96%,60% 100%,0 98%);text-align:left;justify-items:start;gap:6px;box-shadow:none}#tut.note p{color:#2a251b;font-size:clamp(15px,4.4vh,19px);line-height:1.25;margin:0}#tut.note p.sig{justify-self:end;font-style:italic}#tut.note small{justify-self:center;color:#6b6450;margin-top:4px}
 
 /* ---------- the look of the menus: worn wood, leather and brass, kept plain enough to read at a glance ---------- */
 #menu{--edge:#4f4a3a;--brass:#c79a5c;--plate:#262a23;background:radial-gradient(120% 90% at 50% 0,#272b24 0,#1a1d19 70%,#141613 100%);padding:0 max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
@@ -171,13 +184,13 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   .make{min-height:38px;font-size:18px}.two .make{min-height:32px}.two .make+.make{min-height:26px;font-size:15px}#body h3{margin:8px 0 5px;font-size:19px}#body.items{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}#body.items section{min-height:0;padding:8px 10px}
   .tiles{grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}.tile{min-height:60px;font-size:14px}.tile canvas{width:28px;height:28px}#bar{min-height:48px;padding:4px 14px 6px}#bar .what,#bar .note{font-size:17px}.cartbox canvas{width:180px;height:139px}}
 #tut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;display:grid;justify-items:center;gap:2px;top:38%;min-width:220px;max-width:min(360px,70vw);padding:10px 22px 9px;text-align:center;background:linear-gradient(rgba(30,31,25,.93),rgba(20,21,18,.93));border-top:2px solid #c79a5c;border-bottom:1px solid #6a5a3c;clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
-#tut[hidden]{display:none}#tut canvas{width:34px;height:34px;image-rendering:pixelated}#tut h2{margin:2px 0 0;font-size:26px;line-height:1.05;font-weight:400;color:#f3e6c4;letter-spacing:.5px}#tut p{margin:2px 0 4px;font-size:19px;line-height:1.2;color:#d8d0ba}#tut small{font-size:14px;color:#9a927c;letter-spacing:1px;text-transform:uppercase}
+#tut[hidden]{display:none}#tut canvas{width:34px;height:34px;image-rendering:pixelated}#tut h2{margin:4px 0 2px;font-size:26px;line-height:1.05;font-weight:400;color:#f3e6c4;letter-spacing:.5px}#tut p{margin:2px 0 4px;font-size:19px;line-height:1.2;color:#d8d0ba}#tut small{font-size:14px;color:#9a927c;letter-spacing:1px;text-transform:uppercase}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="view"></canvas>
-<div id="hud" hidden><div id="life" role="img"><span id="lives"><s></s><s></s><s></s></span><em><u id="hpbar"></u></em></div><button id="bag"><b></b></button><button id="load"><b></b><em class="wood" hidden><u id="cartbar"></u></em></button><button id="eat" hidden></button><button id="menub" aria-label="Open the menu"><i></i></button></div>
+<div id="hud" hidden><div id="life" role="img"><em><u id="hpbar"></u></em></div><button id="bag"><b></b></button><button id="load"><b></b><em class="wood" hidden><u id="cartbar"></u></em></button><button id="eat" hidden></button><button id="menub" aria-label="Open the menu"><i></i></button></div>
   <div id="hint" role="status"></div>
   <div id="tut" hidden role="status"></div>
   <div id="stick" hidden><i></i></div>
@@ -191,7 +204,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   <div id="slots" hidden></div>
   <button class="btn" id="lamp" hidden></button><button class="btn" id="toss" hidden></button>
   <div id="menu" hidden role="dialog" aria-label="Menu"><header><nav id="tabs"></nav><button id="rest">Rest and save</button><button id="quit">Main menu</button><button id="close">Close</button></header><div id="body"></div><div id="bar"></div></div>
-  <div id="over"><div id="card"><h1>The Last Cart</h1><p id="msg">Take what you can carry, go after your cart, and find a way through the dark forest.</p><button id="go" disabled>Growing the forest…</button><button id="alt" hidden></button><button id="lvlb" hidden>Choose a section</button><div id="lvls" hidden></div><button id="sandb" hidden>Sand test area</button></div></div>
+  <div id="over"><div id="card"><div id="cl"><h1>The Last Cart</h1><p id="msg">Take what you can carry, go after your cart, and find a way through the dark forest.</p><button id="go" disabled>Growing the forest…</button><button id="alt" hidden></button></div><div id="cr" hidden><h3>Test areas</h3><div id="lvls"></div><button id="sandb" hidden>Sand test area</button></div></div>
 </div>
 <script src="art.js"></script>
 <script src="rig.js"></script>
