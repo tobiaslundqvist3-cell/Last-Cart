@@ -52,7 +52,7 @@ jobs:
           path: TheLastCart.apk
 
       - name: Put the app on the Releases page
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

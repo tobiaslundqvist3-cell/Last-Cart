@@ -8,7 +8,7 @@ A top-down 2D pixel-art survival journey for phones, played in landscape: haul a
 2. Download `TheLastCart.apk` and open it.
 3. Android asks once whether your browser may install apps: allow it, then install.
 
-Every change merged to `main` builds a new release automatically. A newer build installs over the old one and keeps the save.
+Every push to `main` or to a `claude/` branch builds a new release automatically. A newer build installs over the old one and keeps the save.
 
 ## What is here
 
@@ -20,7 +20,7 @@ Every change merged to `main` builds a new release automatically. A newer build 
   - `game.js`: the world and all the rules
   - `fonts/`: Jersey 15 (SIL Open Font License)
 - `android/`: the Android app, a Capacitor shell that runs `game/` full screen, locked to landscape.
-- `.github/workflows/android.yml`: builds the app on every push; on `main` it also publishes a release.
+- `.github/workflows/android.yml`: builds the app on every push and publishes it as a release.
 - `NOTES.md`: the working log of design decisions.
 - `docs/`: design sheets and the app icon.
 
