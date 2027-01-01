@@ -95,14 +95,15 @@ function drawCart(R, p) {
   const side = (nu, nv) => { const X = nu * co - nv * si, Y = nu * si + nv * co; return 0.5 + 0.24 * (-X * 0.8 + Y * 0.45); };
   // wheels: iron tyre with bolts, wooden rim with joints, spokes, all turning
   for (const s of [-1, 1]) {
-    const turn = s < 0 ? p.wl : p.wr, va = s * (V + 1.5), vb = s * (V + (add.wheels ? 7.2 : 5.5)), n = 32, gone = p.broke === s, sink = gone ? 5 : 0, pt = (a, r, v) => Wp(Math.cos(a) * r, v, AXLE - sink + Math.sin(a) * r), lost = a => gone && Math.cos(a + Math.PI / 2 - 0.35) > 0.46; // a third of a broken wheel is missing, low and to the front
+    const turn = s < 0 ? p.wl : p.wr, va = s * (V + 1.5), vb = s * (V + (add.wheels ? 7.2 : 5.5)), n = 32, gone = p.broke === s, crk = !gone && p.crack === s, warp = crk ? 2.4 : 0, sink = gone ? 5 : 0, pt = (a, r, v) => Wp(Math.cos(a) * r, v + (warp ? warp * Math.cos(a + turn) * r / 16 : 0), AXLE - sink + Math.sin(a) * r), lost = a => gone && Math.cos(a + Math.PI / 2 - 0.35) > 0.46; // a third of a broken wheel is missing, low and to the front
     for (let i = 0; i < n; i++) {
       if (lost(i / n * TAU - turn)) continue; const a = i / n * TAU - turn, b = (i + 1.04) / n * TAU - turn, up = Math.sin(a), bolt = i % 8 === 0;
+      if (crk && i > 4 && i < 9) { if (i !== 6 && i !== 7) for (const v of [va, vb]) R.quad(pt(a, i === 5 ? 15 : 12.6, v), pt(b, i === 5 ? 12.6 : 15, v), pt(b, 10.2, v), pt(a, 10.2, v), WOODR, 1, 1); continue; }
       R.quad(pt(a, AXLE, va), pt(b, AXLE, va), pt(b, AXLE, vb), pt(a, AXLE, vb), IRON, 1, bolt ? 0.95 : 0.3 + 0.28 * Math.max(-0.6, up));
-      for (const v of [va, vb]) { const lit = v === vb ? side(0, s) : 0.35; R.quad(pt(a, 16, v), pt(b, 16, v), pt(b, 13.6, v), pt(a, 13.6, v), IRON, 1, 0.2 + lit * 0.5); R.quad(pt(a, 13.6, v), pt(b, 13.6, v), pt(b, 10.6, v), pt(a, 10.6, v), add.wheels && i % 4 < 2 ? IRON : WOODR, 1, i % 8 === 4 && !add.wheels ? 0.1 : 0.25 + lit * 0.7); }
+      for (const v of [va, vb]) { const lit = v === vb ? side(0, s) : 0.35; R.quad(pt(a, 16, v), pt(b, 16, v), pt(b, 13.6, v), pt(a, 13.6, v), IRON, 1, 0.2 + lit * 0.5); if (crk && (i === 14 || i === 23)) { R.quad(pt(a, 13.6, v), pt(b, 13.6, v), pt(b, 10.6, v), pt(a, 10.6, v), IRON, 1, 0); continue; } R.quad(pt(a, 13.6, v), pt(b, 13.6, v), pt(b, 10.6, v), pt(a, 10.6, v), add.wheels && i % 4 < 2 ? IRON : WOODR, 1, i % 8 === 4 && !add.wheels ? 0.1 : 0.25 + lit * 0.7); }
     }
-    const back = s * (V + 3); for (let i = 0; i < n; i++) if (!lost(i / n * TAU)) R.tri(pt(i / n * TAU, 11, back), pt((i + 1) / n * TAU, 11, back), pt(0, 0, back), 0, 0, 0, ramp32.dark, 1, 0);
-    const sp8 = add.wheels ? 12 : 8; for (let k = 0; k < sp8; k++) { const a = k / sp8 * TAU - turn; R.line(pt(a, 1, vb), pt(a, lost(a) ? 5 + k % 3 * 1.5 : 11.5, vb), k % 2 ? c32.b4 : c32.b5, 1, 0.6, 1); }
+    const back = s * (V + 3); for (let i = 0; i < n; i++) if (!lost(i / n * TAU) && !(crk && ((i + turn / TAU * n) % n + n) % n > 4.5 && ((i + turn / TAU * n) % n + n) % n < 8.5)) R.tri(pt(i / n * TAU, 11, back), pt((i + 1) / n * TAU, 11, back), pt(0, 0, back), 0, 0, 0, ramp32.dark, 1, 0);
+    const sp8 = add.wheels ? 12 : 8; for (let k = 0; k < sp8; k++) { const a = k / sp8 * TAU - turn; R.line(pt(a, 1, vb), pt(a, lost(a) || (crk && (k === 1 || k === 2)) ? 5 + k % 3 * 1.5 : 11.5, vb), k % 2 ? c32.b4 : c32.b5, 1, 0.6, 1); }
     R.limb(Wp(0, s * (V + 4), AXLE - sink), Wp(0, s * (V + (add.wheels ? 9 : 7.5)), AXLE - sink), add.wheels ? 4.2 : 3, add.wheels ? 3.2 : 2.3, IRON, 1);
   }
   // body
@@ -180,13 +181,13 @@ function bodyFrame(p) {
 function footAt(p, s) {
   const ph = p.walk / TAU + (s > 0 ? 0.5 : 0), u = ph - Math.floor(ph), d = p.duty || 0.5, run = p.run || 0, A = p.stepLen * p.stride, go = p.go; let k, lift = 0, heel = 0, toe = 0;
   if (u < d) { const q = u / d; k = 1 - 2 * q; toe = Math.max(0, 1 - q / 0.16) * 2.2 * p.stride; heel = Math.max(0, (q - 0.62) / 0.38) ** 1.6 * 4.5 * p.stride; } // heel lands, foot flattens, heel peels away
-  else { const v = (u - d) / (1 - d), m = -0.45 * 2 * (1 - d) / d; k = -1 + 2 * v * v * (3 - 2 * v) + m * (v * (1 - v) * (1 - v) + v * v * (v - 1)); lift = Math.sin(Math.PI * Math.pow(v, 0.72)) * (5 + 6.5 * run) * p.stride; heel = (4.5 + 5 * run) * (1 - v) ** 1.5 * p.stride; toe = 2.4 * v ** 3 * p.stride; }
-  return { f: go[0] * A * k, r: s * 5 + go[1] * A * k, lift, heel, toe };
+  else { const v = (u - d) / (1 - d), m = -0.45 * 2 * (1 - d) / d; k = -1 + 2 * v * v * (3 - 2 * v) + m * (v * (1 - v) * (1 - v) + v * v * (v - 1)); const hv = p.heavy || 0; lift = Math.sin(Math.PI * Math.pow(v, 0.72)) * (5 - 1.5 * hv + (6.5 - 2.6 * hv) * run) * p.stride; heel = (4.5 + (5 - 1.8 * hv) * run) * (1 - v) ** 1.5 * p.stride; toe = 2.4 * v ** 3 * p.stride; }
+  return { f: go[0] * A * k + (p.brace || 0) * 6.5, r: s * (5 + (p.brace || 0) * 1.2) + go[1] * A * k, lift, heel, toe };
 }
 // height of the body through a step: it sinks as the leading foot takes the weight, then rises over that leg (or, running, leaves the ground)
 function bodyBob(p, late = 0) {
   const x = p.walk / Math.PI - late, q = x - Math.floor(x), run = p.run || 0, d2 = Math.min(1, 2 * (p.duty || 0.5)), w = 1.7 * Math.sin(TAU * (q - 0.42)) - 0.5, c = q < d2 ? -5 * Math.sin(Math.PI * Math.pow(q / d2, 0.8)) : 5.5 * Math.sin(Math.PI * (q - d2) / Math.max(0.01, 1 - d2));
-  return (w * (1 - run) + (c + 3.5) * run) * p.stride;
+  const hv = p.heavy || 0; return (w * (1 - run) * (1 - 0.3 * hv) + (c * (1 - 0.42 * hv) + 3.5 - 1.6 * hv) * run) * p.stride - hv * (0.9 + 0.8 * run) * p.stride;
 }
 // one cut log between two points: the same one whether it lies on the ground or on his shoulder
 const LOG_HALF = 23;
@@ -210,10 +211,10 @@ const BSTR = ramp32('#8f8a74', '#cfc9ad'), BOWW = ramp32('#4a3a28', '#6b5539', '
 // under the stag skull he wears a long black cloak, like the thing he is passing for
 const SKULL_LOOK = { HOOD: ramp32('#0e0f10', '#0e0f10', '#17181a', '#212326', '#212326', '#2e3034'), CLOAK: ramp32('#08090a', '#0e0f10', '#0e0f10', '#17181a', '#212326', '#2e3034'), CIN: ramp32('#060707'), SCARF: ramp32('#1c1513', '#1c1513', '#2a1f1c', '#3a2a26'), LINEN: ramp32('#141516', '#1d1f21', '#1d1f21', '#2a2c2f'), LEATH: ramp32('#101112', '#18191b', '#212326', '#2b2d30'), TROUS: ramp32('#131211', '#1c1a18', '#262320', '#302c28'), len: 1.22 };
 function drawHero(R, p) {
-  p = { go: [1, 0], stepLen: 12, ...p }; const lk = { head: 0.73, tall: 1.13, wide: 1, ...(p.skull ? SKULL_LOOK : null), ...p.look }, { HOOD, CLOAK, CIN, JERKIN, LEATH, TROUS, BOOT, CUFF, LINEN, SCARF, ROLL } = { ...HERO_LOOK, ...lk }; // p.look: other colours and a few other cuts of the same clothes
+  p = { go: [1, 0], stepLen: 12, heavy: 1, ...p }; const lk = { head: 0.73, tall: 1.13, wide: 1, ...(p.skull ? SKULL_LOOK : null), ...p.look }, { HOOD, CLOAK, CIN, JERKIN, LEATH, TROUS, BOOT, CUFF, LINEN, SCARF, ROLL } = { ...HERO_LOOK, ...lk }; // p.look: other colours and a few other cuts of the same clothes
   R.begin();
   const co = Math.cos(p.th), si = Math.sin(p.th), W0 = bodyFrame(p), zt = lk.tall || 1, sw = lk.wide || 1, hs = lk.head || 1, W = zt === 1 && sw === 1 ? W0 : (f, s, z) => W0(f * sw, s * sw, z * zt), A = (f, s, z) => R.at(...W(f, s, z)), S1 = -Math.cos(p.walk) * p.stride; // look.tall / wide stretch the whole figure, look.head shrinks head and hood
-  const low = p.low || 0, crawl = p.crawl || 0, run = p.run || 0, steady = p.hands ? 0.3 : 1, hop = bodyBob(p) * (1 - 0.75 * crawl) * steady, late = (bodyBob(p, 0.09) * (1 - 0.75 * crawl) * steady - hop), bob = hop - 4 - (p.reach || 0) * 6 - low * 4.5 - crawl * 3 - (p.prone || 0) * 3.5 + (p.pant || 0), lean = p.lean || 0, up = z => z + bob * Math.min(1, z / 24), ln2 = z => lean * Math.max(0, (z - 18) / 30);
+  const low = p.low || 0, crawl = p.crawl || 0, run = p.run || 0, steady = p.hands ? 0.3 * (1 - 0.7 * (p.brace || 0)) : 1, hop = bodyBob(p) * (1 - 0.75 * crawl) * steady, late = (bodyBob(p, 0.09) * (1 - 0.75 * crawl) * steady - hop), bob = hop - 4 - (p.reach || 0) * 6 - low * 4.5 - crawl * 3 - (p.prone || 0) * 3.5 - (p.brace || 0) * 2.6 - (p.haul || 0) * 3 + (p.pant || 0), lean = p.lean || 0, up = z => z + bob * Math.min(1, z / 24), ln2 = z => lean * Math.max(0, (z - 18) / 30);
   // shoulders turn against the hips, and the weight rides over whichever foot is down
   const turn = p.hands ? 0 : 0.1 + 0.1 * run, side = -Math.sin(p.walk) * p.stride * 1.5 * (1 - 0.5 * run) * (p.hands ? 0 : 1), // with the handles in his hands his shoulders and arms are held still: only the legs work
   tw = (s, z) => -S1 * s * turn * Math.min(1, (z - 24) / 16) * p.go[0], twist = p.twist || 0, fold = low * 0.72 + crawl * 0.7, hipz = up(20), fcos = Math.cos(fold), fsin = Math.sin(fold);
