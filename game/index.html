@@ -17,6 +17,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
 #hud button{pointer-events:auto;touch-action:manipulation;border:0;background:none;color:#e9e2cd;font:inherit;font-size:19px;text-shadow:inherit;padding:0 8px;min-width:44px;opacity:.88}
 #hud b{font-weight:400;font-variant-numeric:tabular-nums}
 #hud canvas,.cost canvas{width:22px;height:22px;image-rendering:pixelated}
+#hud #bag canvas{width:44px;height:44px}#hud #bag{min-width:64px;min-height:52px;padding:0 10px 0 4px}
 #hud em{display:block;width:74px;height:6px;background:rgba(20,16,14,.6);border-radius:1px;overflow:hidden}
 #hud em u{display:block;height:100%;width:100%;background:#b9503f;transition:width .2s}
 #hud em.wood{width:32px;height:4px}
@@ -57,13 +58,24 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
 #float button{font:inherit;font-size:14px;line-height:1;padding:5px 10px;border-radius:13px;border:1.5px solid rgba(224,166,106,.75);background:rgba(20,22,20,.6);color:#edd0a4;touch-action:none;white-space:nowrap;position:relative}#float button::before{content:'';position:absolute;inset:-8px -3px}#float button:active{background:rgba(224,166,106,.3)}
 #act{right:22px;bottom:108px;width:56px;height:56px}
 #act canvas{width:36px;height:36px}
-#dodge{right:98px;bottom:20px}
-#crouch{right:162px;bottom:20px}
+#jump{right:98px;bottom:20px}
+#dodge{right:162px;bottom:20px}
+#crouch{right:226px;bottom:20px}
 #toss{right:96px;bottom:86px}
+#cancelb{right:112px;bottom:30px}
+#stage.fishing>.btn:not(#act):not(#cancelb),#stage.fishing>#slots,#stage.fishing>#float{display:none!important}
+#stage.fishing>#act{right:20px;bottom:24px;width:76px;height:76px}#stage.fishing>#act canvas{width:44px;height:44px}
 #slots{position:absolute;left:50%;bottom:6px;transform:translateX(-62%);display:flex;gap:3px;z-index:3}#slots[hidden]{display:none}
 #slots button{position:relative;width:31px;height:31px;padding:0;border-radius:6px;border:1px solid rgba(232,226,204,.28);background:rgba(20,22,20,.32);touch-action:none}
 #slots button::before{content:'';position:absolute;inset:-7px -1px -6px}
 #slots button.on{border-color:rgba(224,166,106,.95);background:rgba(224,166,106,.22)}
+#slots button.pri,#slots button.sec{width:37px;height:37px;margin-top:-6px;border-width:2px;border-radius:3px;background:rgba(20,18,14,.5)}
+#slots button.pri{border-color:rgba(185,101,79,.8)}#slots button.sec{border-color:rgba(142,159,163,.85);margin-right:9px}
+#slots button.pri.on{border-color:#d9775c;background:rgba(185,101,79,.25)}#slots button.sec.on{border-color:#b5cbd0;background:rgba(142,159,163,.28)}
+#slots button.pri canvas,#slots button.sec canvas{width:28px;height:28px;margin-top:2px}
+#slots button i{position:absolute;left:2px;top:0;font-style:normal;font-size:10px;line-height:1;color:#efe6cc;opacity:.75;text-shadow:0 0 2px #000}
+#slots button.none canvas{opacity:.25}
+#slots button.more{border-style:dashed}
 #slots canvas{width:23px;height:23px;image-rendering:pixelated;display:block;margin:2px auto 0;opacity:.9}
 #slots b{position:absolute;right:1px;bottom:-1px;font-size:11px;line-height:1;font-weight:600;color:#efe6cc;text-shadow:0 0 2px #000,0 0 2px #000}
 #cartb{right:158px;bottom:86px}
@@ -219,6 +231,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#1b201d;color:#d9d2bf;
   <div id="float" hidden><button id="fa">Open</button><button id="fb">Pick up</button></div>
   <button class="btn" id="rev" hidden></button>
   <button class="btn" id="hitb" hidden></button>
+  <button class="btn" id="jump" hidden></button>
+  <button class="btn" id="cancelb" hidden></button>
   <button class="btn" id="dodge" hidden></button>
   <button class="btn" id="crouch" hidden></button>
   <div id="slots" hidden></div>

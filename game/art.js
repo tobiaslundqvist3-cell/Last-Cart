@@ -207,54 +207,6 @@ function berryBush(x, y, seed, bare) {
       for (const [ox, oy] of [[0, 0], [2, 1], [-1, 2]]) { rect(c, bx + ox - 1, by + oy - 1, 3, 3, d); rect(c, bx + ox - 1, by + oy - 1, 2, 2, m); rect(c, bx + ox - 1, by + oy - 1, 1, 1, l); } }
   }, { dither: 0 });
 }
-// old bones, never two heaps alike: 0 a rib cage, 1 a great thigh bone and small bones, 2 a long skull with its jaw, 3 a spine and a hip, 4 scattered ribs and knuckles, 5 the one great bone worth carrying off
-function bones(x, y, k) {
-  const rnd = rng(k * 23 + 7), B = ['#4f4a3c', '#8d8670', '#b9b196', '#d6cfb4', '#e9e3cb'];
-  const bone = (c, x0, y0, x1, y1, w) => { ln(c, [[x0, y0 + 1], [x1, y1 + 1]], B[0], w + 1); ln(c, [[x0, y0], [x1, y1]], B[2], w); ln(c, [[x0, y0 - 1], [x1, y1 - 1]], B[3], 1); for (const [px, py] of [[x0, y0], [x1, y1]]) { ell(c, px, py, w * 0.9 + 0.6, w * 0.8 + 0.4, B[2]); rect(c, Math.round(px) - 1, Math.round(py) - 1, 1, 1, B[4]); } };
-  shadow(x + 1, y + 4, k === 5 ? 16 : 20, 6, 0.4);
-  sprite(x - 34, y - 34, 68, 52, c => {
-    if (k === 0) { ln(c, [[x - 18, y + 2], [x + 18, y - 2]], B[1], 3); ln(c, [[x - 18, y + 1], [x + 18, y - 3]], B[3], 1); for (let i = 0; i < 7; i++) { const bx = x - 15 + i * 5, h = 12 - Math.abs(i - 3) * 1.6, by = y + 1 - i * 0.6; ln(c, [[bx, by], [bx - 3, by - h * 0.6], [bx + 1, by - h], [bx + 5, by - h * 0.55]], B[0], 3); ln(c, [[bx, by], [bx - 3, by - h * 0.6], [bx + 1, by - h], [bx + 5, by - h * 0.55]], i % 3 === 1 ? B[2] : B[3], 1.6); if (i % 2) ln(c, [[bx + 1, by + 2], [bx + 4, by + 6]], B[2], 1.6); } }
-    else if (k === 1) { bone(c, x - 20, y + 3, x + 14, y - 6, 3); ell(c, x + 16, y - 9, 3.4, 3, B[3]); ell(c, x + 18, y - 5, 3, 2.6, B[2]); bone(c, x - 6, y + 9, x + 8, y + 7, 1.6); bone(c, x + 6, y - 14, x + 2, y - 22, 1.4); for (let i = 0; i < 5; i++) { const px = x - 14 + rnd() * 30, py = y + 4 + rnd() * 8; rect(c, px | 0, py | 0, 3, 2, B[2]); rect(c, px | 0, py | 0, 2, 1, B[4]); } }
-    else if (k === 2) { poly(c, [[x - 16, y - 2], [x - 8, y - 9], [x + 4, y - 9], [x + 16, y - 4], [x + 19, y + 1], [x + 12, y + 3], [x - 2, y + 4], [x - 14, y + 4]], B[0]); poly(c, [[x - 15, y - 2], [x - 8, y - 8], [x + 4, y - 8], [x + 15, y - 4], [x + 17, y], [x + 11, y + 1], [x - 2, y + 2], [x - 13, y + 2]], B[2]); poly(c, [[x - 10, y - 6], [x - 4, y - 7], [x + 4, y - 7], [x + 2, y - 4], [x - 8, y - 3]], B[3]); ell(c, x - 6, y - 2, 3, 2.4, '#1b1814'); ell(c, x + 14, y - 1, 1.6, 1.2, '#1b1814'); for (let i = 0; i < 6; i++) rect(c, x + 1 + i * 3, y + 1, 2, 3, i % 2 ? B[4] : B[3]); ln(c, [[x - 12, y + 8], [x + 2, y + 10], [x + 14, y + 7]], B[0], 3); ln(c, [[x - 12, y + 7], [x + 2, y + 9], [x + 14, y + 6]], B[2], 1.6); for (let i = 0; i < 4; i++) rect(c, x - 2 + i * 4, y + 5, 2, 2, B[4]); }
-    else if (k === 3) { for (let i = 0; i < 9; i++) { const px = x - 20 + i * 4.4, py = y + 2 - Math.sin(i * 0.55) * 5; rect(c, Math.round(px) - 2, Math.round(py) - 1, 5, 4, B[0]); rect(c, Math.round(px) - 1, Math.round(py) - 2, 3, 4, i % 2 ? B[2] : B[3]); rect(c, Math.round(px), Math.round(py) - 4, 1, 2, B[3]); } poly(c, [[x + 14, y - 12], [x + 24, y - 8], [x + 26, y + 2], [x + 18, y + 6], [x + 12, y + 1], [x + 16, y - 3]], B[0]); poly(c, [[x + 15, y - 11], [x + 23, y - 7], [x + 24, y + 1], [x + 18, y + 4], [x + 14, y + 1], [x + 18, y - 3]], B[2]); ell(c, x + 20, y - 2, 2.4, 2.8, '#1b1814'); rect(c, x + 16, y - 10, 5, 1, B[4]); }
-    else if (k === 4) { for (let i = 0; i < 4; i++) { const px = x - 18 + i * 10 + rnd() * 4, py = y - 4 + rnd() * 10, a = rnd() * 3; ln(c, [[px, py], [px + Math.cos(a) * 6, py + Math.sin(a) * 4 - 3], [px + Math.cos(a) * 12, py + Math.sin(a) * 8]], B[0], 3); ln(c, [[px, py], [px + Math.cos(a) * 6, py + Math.sin(a) * 4 - 3], [px + Math.cos(a) * 12, py + Math.sin(a) * 8]], B[3], 1.4); } for (let i = 0; i < 7; i++) { const px = x - 20 + rnd() * 40, py = y - 2 + rnd() * 12; rect(c, px | 0, py | 0, 3, 2, B[1]); rect(c, px | 0, py | 0, 2, 1, B[4]); } bone(c, x + 4, y - 10, x + 16, y - 14, 1.5); }
-    else { bone(c, x - 22, y + 4, x + 18, y - 8, 4); ell(c, x + 20, y - 12, 4.6, 4, B[3]); ell(c, x + 23, y - 6, 4, 3.4, B[2]); ell(c, x - 24, y + 2, 4, 3.6, B[3]); ell(c, x - 22, y + 8, 3.6, 3, B[2]); ln(c, [[x - 14, y + 1], [x + 10, y - 7]], B[4], 1); ln(c, [[x - 4, y + 2], [x - 1, y - 1]], B[0], 1); }
-  }, { dither: 0 });
-}
-// the way into the burrow: a dark hollow under the bushes, trodden earth spilling out of it, bent boughs making the arch
-function burrowMouth(x, y) {
-  const rnd = rng(77), W = ['#15120f', '#2a231b', '#4b3f30', '#75634b', '#9c8768'];
-  sprite(x - 60, y - 66, 120, 96, c => {
-    ell(c, x, y + 12, 44, 15, '#4a4034'); ell(c, x + 2, y + 13, 34, 10, '#5d5142'); ell(c, x - 2, y + 12, 20, 6, '#6c5f4d'); for (let i = 0; i < 16; i++) rect(c, (x - 34 + rnd() * 68) | 0, (y + 4 + rnd() * 18) | 0, 2, 1, rnd() < 0.5 ? '#80715c' : '#352d24');
-    ell(c, x, y - 8, 31, 22, W[1]); ell(c, x, y - 6, 27, 18, W[0]); ell(c, x, y - 2, 21, 13, '#070606'); ell(c, x, y + 2, 14, 7, '#000000');
-    for (const s of [-1, 1]) { ln(c, [[x + s * 37, y + 10], [x + s * 35, y - 14], [x + s * 22, y - 33], [x, y - 39]], W[0], 8); ln(c, [[x + s * 37, y + 9], [x + s * 35, y - 14], [x + s * 22, y - 33], [x, y - 40]], W[3], 4); ln(c, [[x + s * 36, y - 2], [x + s * 33, y - 16], [x + s * 20, y - 34], [x + s * 4, y - 40]], W[4], 1.4);
-      ln(c, [[x + s * 30, y - 20], [x + s * 46, y - 36]], W[2], 3); ln(c, [[x + s * 15, y - 35], [x + s * 23, y - 52]], W[2], 2.4); ln(c, [[x + s * 40, y + 6], [x + s * 50, y - 8]], W[2], 2.4); ln(c, [[x + s * 31, y - 4], [x + s * 26, y - 20], [x + s * 12, y - 30]], W[2], 2); }
-    for (let i = 0; i < 12; i++) { const lx = x - 44 + rnd() * 88, ly = y - 56 + rnd() * 22; poly(c, [[lx, ly], [lx + 5, ly - 3], [lx + 9, ly], [lx + 4, ly + 4]], rnd() < 0.5 ? '#2c4034' : '#3d5440'); }
-    for (let i = 0; i < 6; i++) ln(c, [[x - 20 + i * 8, y - 28 - rnd() * 5], [x - 23 + i * 9, y - 12 + rnd() * 6]], W[2], 1.4);
-  }, { dither: 0, outline: false });
-}
-// a traveller who got this far: slumped against the wall in his coat, pack beside him
-function deadMan(x, y) {
-  const C = ['#2a2620', '#3d3830', '#544d41', '#6b6353'], Bo = ['#8d8873', '#b9b39d', '#d8d2bb'];
-  sprite(x - 32, y - 34, 64, 52, c => {
-    ell(c, x, y + 8, 24, 7, '#1a1510');
-    ln(c, [[x - 4, y + 2], [x - 16, y + 9], [x - 25, y + 8]], Bo[0], 2); ln(c, [[x + 3, y + 3], [x + 6, y + 11], [x + 16, y + 12]], Bo[0], 2); rect(c, x - 29, y + 6, 5, 3, '#2b231b'); rect(c, x + 15, y + 10, 5, 3, '#2b231b');
-    poly(c, [[x - 9, y - 16], [x + 8, y - 17], [x + 11, y + 2], [x + 2, y + 6], [x - 10, y + 3]], C[1]); poly(c, [[x - 9, y - 16], [x - 3, y - 16], [x - 5, y + 4], [x - 10, y + 3]], C[2]); poly(c, [[x + 3, y - 17], [x + 8, y - 17], [x + 11, y + 2], [x + 6, y + 4]], C[0]);
-    for (let i = 0; i < 4; i++) rect(c, x - 2, y - 12 + i * 3, 4, 1, Bo[1]); rect(c, x, y - 14, 1, 14, Bo[0]); rect(c, x - 3, y - 15, 2, 12, C[3]); rect(c, x + 2, y - 15, 2, 12, C[3]);
-    ln(c, [[x - 9, y - 13], [x - 15, y - 4], [x - 13, y + 4]], C[2], 3); ln(c, [[x + 8, y - 13], [x + 15, y - 5], [x + 12, y + 2]], C[0], 3); rect(c, x - 15, y + 3, 4, 2, Bo[1]); rect(c, x + 11, y + 1, 4, 2, Bo[1]);
-    ell(c, x + 1, y - 22, 5, 5, Bo[1]); ell(c, x + 2, y - 23, 4, 3, Bo[2]); rect(c, x - 2, y - 22, 2, 2, '#15120f'); rect(c, x + 2, y - 22, 2, 2, '#15120f'); rect(c, x - 1, y - 18, 5, 1, Bo[0]); rect(c, x, y - 17, 3, 1, '#15120f');
-    poly(c, [[x - 6, y - 24], [x + 7, y - 26], [x + 9, y - 22], [x + 5, y - 27], [x - 3, y - 27]], C[0]);
-    poly(c, [[x + 15, y - 8], [x + 26, y - 9], [x + 28, y + 4], [x + 16, y + 5]], '#3a2c1e'); rect(c, x + 17, y - 5, 9, 1, '#5a452e'); rect(c, x + 20, y - 10, 3, 2, '#5a452e'); rect(c, x + 21, y - 2, 2, 2, '#8a7a4a');
-  }, { dither: 0, outline: false });
-}
-// a low roof of branches grown into each other, seen from above: dark crossing boughs with gaps between, a few leaves caught in them
-function branchArch(x, y, seed) {
-  const rnd = rng(seed * 41 + 9), W = ['#14110e', '#231d17', '#352b21', '#473a2c'];
-  sprite(x - 32, y - 30, 64, 44, c => {
-    for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1, y0 = y - 24 + rnd() * 30, x0 = x + s * (22 + rnd() * 8), x1 = x - s * (14 + rnd() * 14), y1 = y0 + (rnd() - 0.5) * 22, mx = (x0 + x1) / 2 + (rnd() - 0.5) * 10, my = (y0 + y1) / 2 - 3 - rnd() * 5, w = 1.6 + rnd() * 1.8; ln(c, [[x0, y0 + 1], [mx, my + 1], [x1, y1 + 1]], W[0], w + 1); ln(c, [[x0, y0], [mx, my], [x1, y1]], W[1 + (i % 2)], w); ln(c, [[x0, y0 - 1], [mx, my - 1]], W[3], 1); if (rnd() < 0.7) { ln(c, [[mx, my], [mx + (rnd() - 0.5) * 16, my - 5 - rnd() * 7]], W[1], 1.2); } }
-    for (let i = 0; i < 7; i++) { const lx = x - 24 + rnd() * 48, ly = y - 24 + rnd() * 30; poly(c, [[lx, ly], [lx + 3, ly - 2], [lx + 6, ly], [lx + 3, ly + 2]], rnd() < 0.5 ? '#1c2a22' : '#263629'); }
-  }, { dither: 0, outline: false });
-}
 // a scarecrow: a sack for a head with a rope at the neck, a slouch hat, a ragged coat on a crossed pole, arms straight out and straw at the cuffs
 function scarecrow(x, y, seed, back) {
   const rnd = rng(seed * 17 + 2), C = ['#24231d', '#34332b', '#45443a', '#57554a'], S = ['#6e5c30', '#8f7a41', '#b39a55', '#cdb56c'], K = ['#4a3f2e', '#5c4f3a', '#7d6c4e', '#9a8762', '#b09c74']; shadow(x + 4, y + 3, 16, 6, 0.5);
@@ -409,6 +361,11 @@ function trapBench(x, y) { // where he builds his traps: jaws half put together,
     for (const [a, b] of [[-3, 4], [5, -3], [-18, 5], [8, 5]]) rect(c, x + a, y + b, 2, 1, Gy[5]);
   }, { dither: 0 });
 }
+function houseBed(x, y) { /* a real bed: a plank frame with a headboard, a straw mattress, a pillow, his wool blanket turned back and a hide across the foot */
+  shadow(x + 2, y + 4, 23, 12, 0.6); sprite(x - 24, y - 16, 48, 32, c => { rect(c, x - 21, y - 11, 42, 22, Bn[1]); rect(c, x - 21, y - 11, 42, 2, Bn[4]); rect(c, x - 21, y + 9, 42, 2, Bn[2]); rect(c, x - 22, y - 13, 4, 26, Bn[2]); rect(c, x - 22, y - 13, 4, 2, Bn[5]); rect(c, x + 18, y - 12, 3, 24, Bn[2]); rect(c, x + 18, y - 12, 3, 2, Bn[4]);
+    rect(c, x - 18, y - 9, 36, 18, '#b5aa8c'); rect(c, x - 18, y + 7, 36, 2, '#8f8568'); c.beginPath(); c.roundRect(x - 17, y - 7, 10, 14, 2); c.fillStyle = '#d6cdb2'; c.fill(); rect(c, x - 16, y + 4, 8, 2, '#b0a688'); rect(c, x - 14, y - 4, 4, 1, '#efe8d2');
+    rect(c, x - 4, y - 9, 22, 18, '#39462f'); rect(c, x - 4, y - 9, 22, 2, '#4d5c3e'); rect(c, x - 6, y - 9, 3, 18, '#5d6d4a'); rect(c, x - 6, y + 7, 24, 2, '#2b3524'); for (const k of [1, 7, 13]) rect(c, x + k, y - 7, 1, 14, '#2f3a27'); rect(c, x - 6, y - 2, 3, 1, '#7a8a62');
+    rect(c, x + 9, y - 10, 9, 20, Bn[3]); rect(c, x + 10, y - 10, 7, 2, Bn[5]); rect(c, x + 11, y - 6, 2, 3, Bn[5]); rect(c, x + 14, y + 1, 2, 4, Bn[5]); rect(c, x + 9, y + 8, 9, 2, Bn[1]); }, { dither: 0 }); }
 function barrel(x, y) { shadow(x + 3, y + 3, 10, 7, 0.6); sprite(x - 11, y - 14, 22, 24, c => { c.fillStyle = Bn[2]; c.beginPath(); c.ellipse(x, y - 2, 8.5, 8, 0, 0, 7); c.fill(); rect(c, x - 8.5, y - 2, 17, 6, Bn[2]); c.fillStyle = Bn[4]; c.beginPath(); c.ellipse(x, y - 4, 8, 6.5, 0, 0, 7); c.fill(); c.strokeStyle = Gy[3]; c.lineWidth = 1.2; c.beginPath(); c.ellipse(x, y - 4, 8, 6.5, 0, 0, 7); c.stroke(); rect(c, x - 1, y - 10, 1, 12, Bn[2]); rect(c, x + 3, y - 9, 1, 10, Bn[3]); rect(c, x - 5, y - 9, 1, 10, Bn[3]); }, { dither: 0 }); }
 function stool(x, y) { shadow(x + 2, y + 2, 6, 4, 0.5); sprite(x - 8, y - 9, 16, 16, c => { c.fillStyle = Bn[2]; c.beginPath(); c.ellipse(x, y - 1, 5.5, 4.6, 0, 0, 7); c.fill(); c.fillStyle = Bn[5]; c.beginPath(); c.ellipse(x, y - 2.5, 5, 4, 0, 0, 7); c.fill(); rect(c, x - 3, y - 3, 6, 1, Bn[4]); }, { dither: 0 }); }
 function workbench(x, y) { // a thick table from above: planks, a vice, a hammer and shavings
