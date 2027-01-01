@@ -454,7 +454,9 @@ function cartWreck(x, y) {
   }, { dither: 0 }); brokenWheel(x + 26, y - 18);
 }
 const ITEM = {
-  club: (c, x, y) => { ln(c, [[x - 7, y + 7], [x + 1, y - 1]], Bn[2], 2.4); ln(c, [[x - 7, y + 6], [x + 1, y - 2]], Bn[4], 1.2); ln(c, [[x + 1, y - 1], [x + 6, y - 6]], Bn[2], 5); ln(c, [[x + 1, y - 2], [x + 6, y - 7]], Bn[4], 3); rect(c, x + 5, y - 8, 2, 2, Bn[5]); rect(c, x + 2, y - 3, 1, 1, Bn[1]); },
+  club: (c, x, y) => { ln(c, [[x - 7, y + 7], [x, y]], Bn[2], 2.2); ln(c, [[x - 7, y + 6], [x, y - 1]], Bn[4], 1.1); ln(c, [[x, y], [x + 6, y - 6]], Bn[2], 3.4); ln(c, [[x, y - 1], [x + 6, y - 7]], Bn[4], 1.8); rect(c, x + 2, y - 3, 1, 1, Bn[1]); },
+  rattle: (c, x, y) => { rect(c, x - 5, y - 3, 10, 9, Gy[1]); rect(c, x - 4, y - 2, 8, 7, Gy[3]); rect(c, x - 4, y - 2, 2, 7, Gy[4]); rect(c, x - 5, y - 4, 10, 2, Gy[5]); ln(c, [[x + 4, y + 1], [x + 8, y - 2], [x + 8, y - 6]], Bn[4], 1.4); rect(c, x + 7, y - 8, 3, 3, Bn[5]); },
+  grease: (c, x, y) => { rect(c, x - 5, y - 2, 10, 8, Bn[1]); rect(c, x - 4, y - 1, 8, 6, Bn[3]); rect(c, x - 5, y - 4, 10, 3, Bn[4]); rect(c, x - 3, y - 6, 6, 2, '#1d1a14'); rect(c, x - 2, y + 1, 4, 2, '#1d1a14'); },
   bait: (c, x, y) => { rect(c, x - 5, y - 4, 10, 10, Gy[1]); rect(c, x - 4, y - 3, 8, 8, Gy[3]); rect(c, x - 4, y - 3, 2, 8, Gy[4]); rect(c, x - 5, y - 5, 10, 2, Gy[4]); rect(c, x - 4, y, 8, 2, '#7a3a2a'); ln(c, [[x - 2, y - 5], [x - 1, y - 8], [x + 2, y - 7]], '#c98a7a', 1.4); ln(c, [[x + 2, y - 5], [x + 4, y - 7]], '#b5766a', 1.2); },
   vine: (c, x, y) => { for (const [a, b, k] of [[-4, 0, 2], [0, 1, 3], [4, -1, 2]]) { ln(c, [[x, y - 5], [x + a * 1.3, y - 1], [x + a, y + 5]], Vn[k], 1.6); ell(c, x + a * 1.2 + 1, y + b, 1.7, 1.2, Vn[4]); ell(c, x + a - 1, y + b + 3, 1.6, 1.1, Vn[3]); } },
   ghillie: (c, x, y) => { poly(c, [[x, y - 7], [x + 4, y - 3], [x + 6, y + 5], [x - 6, y + 5], [x - 4, y - 3]], Vn[1]); for (let i = -5; i <= 5; i += 2) ln(c, [[x + i * 0.5, y - 4 + Math.abs(i) * 0.6], [x + i, y + 6 - (i & 2)]], Vn[2 + (i & 2) / 2], 1.3); ell(c, x, y - 2, 1.8, 2, OUT); },
